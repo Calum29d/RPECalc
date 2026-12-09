@@ -1,0 +1,10 @@
+[project]
+name = "rpecalc"
+version = "0.1.0"
+description = "Barbell-mounted IMU data processing and personalised RPE prediction"
+requires-python = ">=3.12"
+
+[tool.pytest.ini_options]
+# Let tests import the package from src/ without installing it.
+pythonpath = ["src"]
+testpaths = ["tests"]
