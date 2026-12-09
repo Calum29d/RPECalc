@@ -1,0 +1,11 @@
+# Runtime dependencies for RPECalc.
+# Minimum versions match what is installed on the Raspberry Pi (Python 3.13).
+# Install with:  pip install -r requirements.txt
+
+numpy>=2.5        # fast numerical arrays for sensor data
+scipy>=1.18       # signal processing (filters, integration)
+smbus2>=0.6       # I2C communication with the MPU6050
+flask>=3.1        # web server for the phone dashboard
+
+# Development / testing
+pytest>=8

@@ -1,0 +1,47 @@
+# --- Python environments ---
+# Each machine builds its own venv from requirements.txt; never commit one.
+.venv/
+venv/
+env/
+
+# --- Python build and cache files ---
+__pycache__/
+*.py[cod]
+*.egg-info/
+build/
+dist/
+
+# --- Test and tool caches ---
+.pytest_cache/
+.coverage
+htmlcov/
+.ipynb_checkpoints/
+
+# --- Data and models ---
+# Workout recordings are personal data, and models are generated files.
+# Keep the folders (via .gitkeep) but not their contents.
+data/**
+!data/**/
+!data/**/.gitkeep
+models/**
+!models/**/
+!models/**/.gitkeep
+
+# --- Databases ---
+*.db
+*.sqlite
+*.sqlite3
+
+# --- Secrets and local config ---
+.env
+.env.*
+*.pem
+*.key
+secrets/
+
+# --- Editor and OS files ---
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+desktop.ini
