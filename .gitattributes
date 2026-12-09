@@ -1,0 +1,9 @@
+# Store all text files with LF line endings in the repository,
+# so files behave the same on Windows (PC) and Linux (Raspberry Pi).
+* text=auto eol=lf
+
+# Binary files: never touch line endings.
+*.png binary
+*.jpg binary
+*.joblib binary
+*.db binary
