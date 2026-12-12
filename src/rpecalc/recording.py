@@ -36,6 +36,19 @@ COLUMNS: tuple[str, ...] = ("t", "ax", "ay", "az", "gx", "gy", "gz")
 # measurements, so the source is required and checked against this list.
 VALID_SOURCES: frozenset[str] = frozenset({"simulated", "mpu6050"})
 
+# Sanity limits for what the lifter types in (catches typos like 1000 kg).
+MAX_WEIGHT_KG = 500.0
+MAX_REPS = 30
+
+# The lifter's own rating of the set, on the RPE scale, in half points.
+MIN_RPE = 1.0
+MAX_RPE = 10.0
+
+
+def is_valid_rpe(value: float) -> bool:
+    """True for a reported RPE on the 1-10 scale in half points (8, 8.5, ...)."""
+    return MIN_RPE <= value <= MAX_RPE and (value * 2).is_integer()
+
 
 class ImuSample(NamedTuple):
     """One reading from the IMU, in the units described in the module docstring."""
@@ -64,6 +77,14 @@ class Recording:
         default_factory=lambda: datetime.now(timezone.utc).isoformat(timespec="seconds")
     )
     notes: str = ""
+    # What the lifter entered before the set. Optional, so recordings made
+    # without them (tests, older files) still load.
+    lift: str | None = None
+    weight_kg: float | None = None
+    reps: int | None = None
+    # How hard the lifter said the set was, entered after it. This is what
+    # the RPE model learns to predict.
+    reported_rpe: float | None = None
 
     def __post_init__(self) -> None:
         self.data = np.asarray(self.data, dtype=np.float64)
@@ -83,14 +104,24 @@ class Recording:
             raise ValueError("timestamps must be strictly increasing")
         if "\n" in self.notes:
             raise ValueError("notes must be a single line")
+        if self.weight_kg is not None and not 0 < self.weight_kg <= MAX_WEIGHT_KG:
+            raise ValueError(f"weight_kg must be between 0 and {MAX_WEIGHT_KG}")
+        if self.reps is not None and not 1 <= self.reps <= MAX_REPS:
+            raise ValueError(f"reps must be between 1 and {MAX_REPS}")
+        if self.reported_rpe is not None and not is_valid_rpe(self.reported_rpe):
+            raise ValueError("reported_rpe must be 1-10 in half points")
 
     @classmethod
     def from_samples(
-        cls, samples: list[ImuSample], source: str, nominal_rate_hz: float, notes: str = ""
+        cls, samples: list[ImuSample], source: str, nominal_rate_hz: float, notes: str = "",
+        lift: str | None = None, weight_kg: float | None = None, reps: int | None = None,
     ) -> Recording:
         """Build a recording from a list of individual readings."""
         data = np.array(samples, dtype=np.float64).reshape(-1, len(COLUMNS))
-        return cls(data=data, source=source, nominal_rate_hz=nominal_rate_hz, notes=notes)
+        return cls(
+            data=data, source=source, nominal_rate_hz=nominal_rate_hz, notes=notes,
+            lift=lift, weight_kg=weight_kg, reps=reps,
+        )
 
     def __len__(self) -> int:
         return self.data.shape[0]
@@ -121,22 +152,32 @@ class Recording:
 
 def save_recording(recording: Recording, path: str | Path) -> None:
     """Write a recording to a CSV file with a metadata header."""
-    header = "\n".join(
-        [
-            f"format_version: {FORMAT_VERSION}",
-            f"source: {recording.source}",
-            f"nominal_rate_hz: {recording.nominal_rate_hz}",
-            f"created_utc: {recording.created_utc}",
-            f"notes: {recording.notes}",
-            ",".join(COLUMNS),
-        ]
-    )
+    lines = [
+        f"format_version: {FORMAT_VERSION}",
+        f"source: {recording.source}",
+        f"nominal_rate_hz: {recording.nominal_rate_hz}",
+        f"created_utc: {recording.created_utc}",
+        f"notes: {recording.notes}",
+    ]
+    # Optional set details: only written when known.
+    for key in SET_DETAIL_KEYS:
+        value = getattr(recording, key)
+        if value is not None:
+            lines.append(f"{key}: {value}")
+    header = "\n".join(lines + [",".join(COLUMNS)])
     # %.9g keeps 9 significant figures: plenty for sensor data, compact on disk.
     np.savetxt(path, recording.data, delimiter=",", fmt="%.9g", header=header, comments="# ")
 
 
-def load_recording(path: str | Path) -> Recording:
-    """Read a recording written by ``save_recording``."""
+# Optional header lines describing the set, in the order they're written.
+SET_DETAIL_KEYS: tuple[str, ...] = ("lift", "weight_kg", "reps", "reported_rpe")
+
+
+def read_header(path: str | Path) -> dict[str, str]:
+    """The ``# key: value`` metadata at the top of a recording, as raw strings.
+
+    Reads only the header, so it's cheap even for a long recording.
+    """
     metadata: dict[str, str] = {}
     with open(path, encoding="utf-8") as f:
         for line in f:
@@ -145,6 +186,30 @@ def load_recording(path: str | Path) -> Recording:
             key, sep, value = line[1:].strip().partition(": ")
             if sep:
                 metadata[key] = value
+    return metadata
+
+
+def read_set_details(path: str | Path) -> dict:
+    """The lift, weight, reps and reported RPE from a recording's header.
+
+    Missing values come back as None.
+    """
+    metadata = read_header(path)
+    weight = metadata.get("weight_kg")
+    reps = metadata.get("reps")
+    rpe = metadata.get("reported_rpe")
+    return {
+        "lift": metadata.get("lift"),
+        "weight_kg": float(weight) if weight else None,
+        "reps": int(reps) if reps else None,
+        "reported_rpe": float(rpe) if rpe else None,
+        "created_utc": metadata.get("created_utc"),
+    }
+
+
+def load_recording(path: str | Path) -> Recording:
+    """Read a recording written by ``save_recording``."""
+    metadata = read_header(path)
 
     version = int(metadata.get("format_version", -1))
     if version != FORMAT_VERSION:
@@ -157,4 +222,8 @@ def load_recording(path: str | Path) -> Recording:
         nominal_rate_hz=float(metadata["nominal_rate_hz"]),
         created_utc=metadata["created_utc"],
         notes=metadata.get("notes", ""),
+        lift=metadata.get("lift"),
+        weight_kg=float(metadata["weight_kg"]) if "weight_kg" in metadata else None,
+        reps=int(metadata["reps"]) if "reps" in metadata else None,
+        reported_rpe=float(metadata["reported_rpe"]) if "reported_rpe" in metadata else None,
     )

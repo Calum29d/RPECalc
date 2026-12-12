@@ -1,9 +1,10 @@
 {% extends "base.html" %}
 
-{% block topbar_left %}
-  <button type="button" class="power" id="shutdown-open">
+{# Top right, next to the battery it protects, and away from the top-left
+   corner where every other page has its Back link. #}
+{% block topbar_right %}
+  <button type="button" class="power" id="shutdown-open" aria-label="Shut down the Pi">
     <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v8M6.3 6.8a8 8 0 1 0 11.4 0"/></svg>
-    Shut down
   </button>
 {% endblock %}
 
@@ -16,7 +17,10 @@
   <nav class="lifts" aria-label="Lifts">
     {% for key, name in lifts.items() %}
       <a class="lift-button" href="{{ url_for('lift', lift=key) }}">
-        {{ name }}
+        <span class="lift-name">
+          {{ name }}
+          <span class="lift-last">{{ last_sets[key] }}</span>
+        </span>
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg>
       </a>
     {% endfor %}

@@ -42,14 +42,18 @@
                                     too light to put text on. */
   --panel-press: #2F3937;        /* a panel while it's being pressed */
   --line: var(--blue-slate);     /* borders and dividers */
+  --grid: #36403E;               /* chart gridlines: one quiet step off the panel */
   --ink: var(--powder-blue);     /* main text (7.6:1 on the background) */
-  --muted: #8A94A1;              /* secondary text: between Powder Blue and
-                                    Blue Slate, still easy to read (5.2:1) */
+  --muted: #8F99A6;              /* secondary text: between Powder Blue and
+                                    Blue Slate, still easy to read (4.8:1 on a
+                                    panel, 5.4:1 on the background) */
   --accent: var(--cool-steel);   /* IMPORTANT INFORMATION ONLY: the selected
                                     tab, lift arrows, charging, focus rings,
                                     and later the data in graphs (5.2:1) */
-  --danger: #C9605A;             /* shut down, low battery (not in the palette:
-                                    a warning needs to read as one) */
+  --danger: #DE7A72;             /* errors, Discard, low battery (not in the
+                                    palette: a warning needs to read as one).
+                                    4.7:1 on a panel, so red text stays readable */
+  --danger-fill: #B4504A;        /* the Shut down button: white text on it is 5:1 */
   --ok: var(--cool-steel);       /* "safe to switch off" */
 
   --sans: "IBM Plex Sans", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
@@ -104,13 +108,21 @@ a, button { touch-action: manipulation; }
   stroke-linejoin: round;
 }
 
-/* --- Top bar: shut down (or back) on the left, battery on the right ---- */
+/* --- Top bar: Back on the left; battery (and Shut down, on the home page)
+   on the right ---------------------------------------------------------- */
 
 .topbar {
   display: flex;
   align-items: center;
   justify-content: space-between;
   min-height: 2.75rem;
+}
+
+.topbar-right {
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+  margin-left: auto;
 }
 
 .power, .back {
@@ -132,6 +144,8 @@ a, button { touch-action: manipulation; }
   transition: background-color 120ms ease-out, color 120ms ease-out;
 }
 .power:active, .back:active { background: var(--panel); color: var(--ink); }
+/* Icon only next to the battery: a square 44 px target. */
+.power { justify-content: center; min-width: 2.75rem; margin: 0 -0.5rem 0 0; padding: 0; }
 .power svg, .back svg { width: 1.2rem; height: 1.2rem; }
 
 /* Battery: a small drawn cell whose fill width is set from JavaScript. */
@@ -139,7 +153,6 @@ a, button { touch-action: manipulation; }
   display: inline-flex;
   align-items: center;
   gap: 0.45rem;
-  margin-left: auto;
   color: var(--muted);
   font-size: 0.9375rem;
   font-weight: 500;
@@ -235,6 +248,14 @@ a, button { touch-action: manipulation; }
   transition: background-color 110ms ease-out, transform 110ms ease-out;
 }
 .lift-button:active { background: var(--panel-press); transform: scale(0.985); }
+.lift-name { display: grid; gap: 0.6rem; }
+.lift-last {
+  color: var(--muted);
+  font-size: 0.9375rem;
+  font-weight: 400;
+  letter-spacing: 0;
+  font-variant-numeric: tabular-nums;
+}
 .lift-button svg { width: 1.35rem; height: 1.35rem; color: var(--accent); flex-shrink: 0; }
 
 /* --- Buttons --------------------------------------------------------------- */
@@ -270,7 +291,7 @@ a, button { touch-action: manipulation; }
 .button-primary:active { filter: brightness(0.9); }
 .button:disabled { opacity: 0.6; cursor: default; }
 
-.button-danger { background: var(--danger); color: #fff; }
+.button-danger { background: var(--danger-fill); color: #fff; }
 .button-danger:active { filter: brightness(0.9); }
 
 .button-plain { background: transparent; color: var(--muted); }
@@ -372,9 +393,9 @@ a, button { touch-action: manipulation; }
 .segment[aria-current="page"] { border-bottom-color: var(--accent); color: var(--ink); }
 
 /* --- Recorder (on each lift page) ------------------------------------------
-   The timer is the centrepiece: Cool Steel while recording, because it's
-   the one thing you glance at mid-set. The buttons sit at the bottom, in
-   thumb reach. */
+   Before a set, the weight and reps are the centrepiece: they're what you
+   check before you lift. While recording, the timer takes over, in Cool
+   Steel. Buttons sit at the bottom, in thumb reach. */
 
 .lift-page {
   flex: 1;
@@ -397,13 +418,14 @@ a, button { touch-action: manipulation; }
   padding: 2rem 0;
   text-align: center;
 }
+[data-state="idle"] .recorder-display { display: none; }
 
 .recorder-status {
   display: inline-flex;
   align-items: center;
   gap: 0.5rem;
   margin: 0;
-  color: var(--muted);
+  color: var(--ink);
   font-weight: 500;
 }
 
@@ -417,14 +439,18 @@ a, button { touch-action: manipulation; }
   font-variant-numeric: tabular-nums;   /* digits don't jiggle as they change */
 }
 [data-state="tracking"] .recorder-time { color: var(--accent); }
-[data-state="saved"] .recorder-time { color: var(--ink); }
-[data-state="tracking"] .recorder-status,
-[data-state="saved"] .recorder-status { color: var(--ink); }
 
-.recorder-hint {
-  max-width: 19rem;
+.recorder-summary {
+  max-width: 20rem;
   margin: 0;
   color: var(--muted);
+}
+
+.recorder-hint {
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.9375rem;
+  text-align: center;
 }
 
 /* A slow pulse shows tracking is live, even at a glance from across the room. */
@@ -446,6 +472,310 @@ a, button { touch-action: manipulation; }
   color: var(--danger);
   text-align: center;
 }
+
+/* After a set the results take over: the timer steps aside (its time is in
+   the summary line). */
+[data-state="saved"] .recorder-time { display: none; }
+[data-state="saved"] .recorder-display {
+  flex: 0;
+  padding: 1rem 0 1.25rem;
+}
+[data-state="saved"] .recorder-summary { max-width: none; }
+/* Correcting a saved set: the recording tips don't apply. */
+[data-editing="true"] .recorder-hint,
+[data-editing="true"] .recorder-summary { display: none; }
+
+/* A text button that sits inside a line of text (Edit, Undo). */
+.link-button {
+  display: inline-flex;
+  align-items: center;
+  min-height: 2.75rem;
+  margin: -0.75rem 0;            /* a full-size target without stretching the line */
+  padding: 0 0.4rem;
+  border: 0;
+  border-radius: var(--radius-control);
+  background: none;
+  color: var(--accent);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+.link-button:active { background: var(--panel-press); }
+
+.recorder-actions {
+  display: grid;
+  gap: 0.5rem;
+}
+
+/* Discard: quiet, because it's rare, but red so it's never tapped by mistake
+   for Record another set. */
+.button-quiet-danger { color: var(--danger); }
+
+.undo-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  margin-bottom: 0.75rem;
+  padding: 0.25rem 0.5rem 0.25rem 1rem;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-control);
+  background: var(--panel);
+}
+
+/* --- Weight and reps --------------------------------------------------------- */
+
+.set-details {
+  display: grid;
+  gap: 1.25rem;
+  margin-bottom: 1rem;
+}
+/* Before a set they fill the middle of the screen. */
+[data-state="idle"] .set-details,
+[data-state="starting"] .set-details {
+  flex: 1;
+  align-content: center;
+}
+
+.stepper label {
+  display: block;
+  margin-bottom: 0.5rem;
+  color: var(--muted);
+  font-size: 0.9375rem;
+  font-weight: 500;
+}
+.stepper .unit { font-weight: 400; }
+
+.stepper-control {
+  display: grid;
+  grid-template-columns: 4.5rem 1fr 4.5rem;
+  align-items: center;
+  height: 5.5rem;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-panel);
+  background: var(--panel);
+  overflow: hidden;
+}
+.stepper-control.is-invalid { border-color: var(--danger); }
+
+.stepper input {
+  width: 100%;
+  min-width: 0;
+  height: 100%;
+  border: 0;
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  font-size: 3rem;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+  -moz-appearance: textfield;
+  caret-color: var(--accent);
+}
+.stepper input::placeholder { color: var(--muted); }
+.stepper input::-webkit-outer-spin-button,
+.stepper input::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+.stepper input:focus-visible { outline: none; }
+.stepper-control:focus-within { border-color: var(--accent); }
+.stepper-control.is-invalid:focus-within { border-color: var(--danger); }
+
+.step {
+  height: 100%;
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+  font: inherit;
+  font-size: 2rem;
+  line-height: 1;
+  cursor: pointer;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;    /* no copy menu when holding to repeat */
+  transition: background-color 100ms ease-out, color 100ms ease-out;
+}
+.step:active { background: var(--panel-press); color: var(--ink); }
+.step:focus-visible { outline-offset: -3px; }
+
+.field-error {
+  margin: 0.4rem 0 0;
+  color: var(--danger);
+  font-size: 0.9375rem;
+}
+
+/* --- Your RPE ---------------------------------------------------------------- */
+
+.rating h2 {
+  margin: 0;
+  font-size: 1.0625rem;
+  font-weight: 600;
+}
+
+.rating-scale {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 0.5rem;
+  margin-top: 0.5rem;
+}
+
+.rating-option {
+  min-height: 3rem;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-control);
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  font-size: 1.0625rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+  transition: background-color 110ms ease-out, color 110ms ease-out;
+}
+.rating-option:active { background: var(--panel-press); }
+/* Your own rating is important information: Cool Steel. */
+.rating-option[aria-pressed="true"] {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--night);
+}
+
+.rating-compare {
+  min-height: 1.45em;
+  margin: 0.6rem 0 0.15rem;
+  color: var(--muted);
+  font-size: 0.9375rem;
+}
+
+/* --- Results: the two graphs after a set ------------------------------------ */
+
+.results {
+  display: grid;
+  gap: 0.75rem;
+  margin-bottom: 1rem;
+}
+
+.chart-card {
+  padding: 1rem 1rem 0.75rem;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-panel);
+  background: var(--panel);
+}
+
+.chart-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+.chart-head h2 {
+  margin: 0;
+  font-size: 1.0625rem;
+  font-weight: 600;
+}
+
+/* Says plainly that these numbers aren't measurements yet. */
+.example-tag {
+  flex-shrink: 0;
+  padding: 0.15rem 0.5rem;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  color: var(--muted);
+  font-size: 0.8125rem;
+}
+
+.chart-sub {
+  margin: 0.2rem 0 0.5rem;
+  color: var(--muted);
+  font-size: 0.875rem;
+}
+
+/* The one big number on the screen. Proportional figures look tighter at
+   this size than tabular ones. */
+.hero-figure {
+  margin: 0.25rem 0 0;
+  color: var(--ink);
+  font-size: 3.25rem;
+  font-weight: 600;
+  line-height: 1;
+  letter-spacing: -0.02em;
+}
+
+.chart { position: relative; }
+.chart svg { display: block; overflow: visible; }
+
+/* Chart ink: the data is Cool Steel; everything else stays quiet. */
+.c-grid { stroke: var(--grid); stroke-width: 1; }
+.c-axis { fill: var(--muted); font-size: 11px; font-variant-numeric: tabular-nums; }
+.c-value { fill: var(--ink); font-size: 12px; font-weight: 600; }
+.c-bar { fill: var(--accent); transition: filter 100ms ease-out; }
+.c-bar.is-active { filter: brightness(1.25); }
+.c-line { fill: none; stroke: var(--accent); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+.c-dot { fill: var(--accent); stroke: var(--panel); stroke-width: 2; }
+.c-dot.is-active { r: 5; }
+.c-crosshair { stroke: var(--muted); stroke-width: 1; }
+.c-hit { fill: transparent; cursor: pointer; outline: none; }
+.c-hit:focus-visible { stroke: var(--accent); stroke-width: 1.5; }
+
+.c-tooltip {
+  position: absolute;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 0.3rem 0.55rem;
+  border: 1px solid var(--line);
+  border-radius: 0.5rem;
+  background: var(--night);
+  white-space: nowrap;
+  pointer-events: none;
+  transform: translate(-50%, -100%);
+}
+.c-tooltip strong { color: var(--ink); font-size: 0.9375rem; font-weight: 600; }
+.c-tooltip span { color: var(--muted); font-size: 0.75rem; }
+
+.c-table { margin-top: 0.25rem; }
+.c-table summary {
+  padding: 0.35rem 0;
+  color: var(--muted);
+  font-size: 0.875rem;
+  cursor: pointer;
+}
+.c-table table {
+  width: 100%;
+  margin: 0.25rem 0 0.25rem;
+  border-collapse: collapse;
+  font-size: 0.875rem;
+  font-variant-numeric: tabular-nums;
+}
+.c-table th, .c-table td {
+  padding: 0.3rem 0;
+  border-bottom: 1px solid var(--grid);
+  text-align: left;
+}
+.c-table th { color: var(--muted); font-weight: 500; }
+.c-table th:last-child, .c-table td:last-child { text-align: right; }
+
+.history-page {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+}
+
+/* --- Empty states ---------------------------------------------------------- */
+
+.empty-state {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  padding: 2rem 0;
+  text-align: center;
+}
+.empty-state h2 { margin: 0; font-size: 1.25rem; font-weight: 600; }
+.empty-state p { max-width: 18rem; margin: 0 0 0.75rem; color: var(--muted); }
 
 /* --- Reduced motion: keep the feedback, drop the movement ----------------- */
 

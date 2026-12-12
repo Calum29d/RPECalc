@@ -48,6 +48,8 @@ class SetResult:
     """What happened to a finished set."""
 
     lift: str
+    weight_kg: float | None
+    reps: int | None
     path: Path | None        # None if nothing was saved
     samples: int
     duration_s: float
@@ -57,6 +59,8 @@ class SetResult:
     def to_dict(self) -> dict:
         return {
             "lift": self.lift,
+            "weight_kg": self.weight_kg,
+            "reps": self.reps,
             "file": self.path.name if self.path else None,
             "samples": self.samples,
             "duration_s": round(self.duration_s, 2),
@@ -86,6 +90,8 @@ class Tracker:
         self._thread: threading.Thread | None = None
         self._stop_event = threading.Event()
         self._lift: str | None = None
+        self._weight_kg: float | None = None
+        self._reps: int | None = None
         self._started_at: float | None = None
         self._samples: list[ImuSample] = []
         self._stopped_by = "user"
@@ -98,12 +104,17 @@ class Tracker:
     def is_tracking(self) -> bool:
         return self._thread is not None and self._thread.is_alive()
 
-    def start(self, lift: str) -> None:
-        """Begin tracking a set. Returns straight away; sampling runs in the background."""
+    def start(self, lift: str, weight_kg: float | None = None, reps: int | None = None) -> None:
+        """Begin tracking a set. Returns straight away; sampling runs in the background.
+
+        weight_kg and reps are what the lifter entered; they're saved with the set.
+        """
         with self._lock:
             if self.is_tracking:
                 raise TrackerBusy(f"already tracking a {self._lift} set")
             self._lift = lift
+            self._weight_kg = weight_kg
+            self._reps = reps
             self._samples = []
             self._stopped_by = "user"
             self._error = None
@@ -129,6 +140,8 @@ class Tracker:
             return {
                 "tracking": True,
                 "lift": self._lift,
+                "weight_kg": self._weight_kg,
+                "reps": self._reps,
                 "elapsed_s": round(time.perf_counter() - self._started_at, 1),
                 "samples": len(self._samples),
             }
@@ -188,14 +201,15 @@ class Tracker:
 
         if len(samples) < 2:
             return SetResult(
-                lift=self._lift, path=None, samples=len(samples), duration_s=duration,
+                lift=self._lift, weight_kg=self._weight_kg, reps=self._reps,
+                path=None, samples=len(samples), duration_s=duration,
                 stopped_by=self._stopped_by,
                 error=self._error or "Not enough sensor data to save.",
             )
 
         recording = Recording.from_samples(
             samples, source=self.source, nominal_rate_hz=self.rate_hz,
-            notes=f"lift: {self._lift}",
+            lift=self._lift, weight_kg=self._weight_kg, reps=self._reps,
         )
         folder = self.save_dir / self._lift
         folder.mkdir(parents=True, exist_ok=True)
@@ -210,6 +224,7 @@ class Tracker:
         save_recording(recording, path)
 
         return SetResult(
-            lift=self._lift, path=path, samples=len(samples), duration_s=duration,
+            lift=self._lift, weight_kg=self._weight_kg, reps=self._reps,
+            path=path, samples=len(samples), duration_s=duration,
             stopped_by=self._stopped_by, error=self._error,
         )

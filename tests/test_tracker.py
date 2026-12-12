@@ -28,7 +28,7 @@ def wait_until_stopped(tracker: Tracker, timeout_s: float = 3.0) -> None:
 def test_start_then_stop_saves_a_loadable_recording(tmp_path):
     tracker = make_tracker(tmp_path, rate_hz=100)
 
-    tracker.start("squat")
+    tracker.start("squat", weight_kg=102.5, reps=5)
     time.sleep(0.3)
     result = tracker.stop()
 
@@ -37,7 +37,8 @@ def test_start_then_stop_saves_a_loadable_recording(tmp_path):
     assert result.path.parent == tmp_path / "squat"
     rec = load_recording(result.path)
     assert rec.source == "simulated"
-    assert rec.notes == "lift: squat"
+    assert (rec.lift, rec.weight_kg, rec.reps) == ("squat", 102.5, 5)
+    assert (result.weight_kg, result.reps) == (102.5, 5)
     assert len(rec) == result.samples
     assert rec.accel[0, 2] == pytest.approx(9.81)
 
@@ -140,3 +141,14 @@ def test_sets_started_in_the_same_second_get_different_files(tmp_path):
 
     assert paths[0] != paths[1]
     assert all(p.exists() for p in paths)
+
+
+def test_status_includes_weight_and_reps(tmp_path):
+    tracker = make_tracker(tmp_path)
+    tracker.start("bench", weight_kg=80, reps=8)
+    try:
+        status = tracker.status()
+        assert (status["weight_kg"], status["reps"]) == (80, 8)
+    finally:
+        last = tracker.stop().to_dict()
+    assert (last["weight_kg"], last["reps"]) == (80, 8)

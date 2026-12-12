@@ -8,9 +8,14 @@ Pages (built from templates/, styled by static/style.css):
 JSON API (called by static/app.js and, later, the recording pages):
     /api/battery       charge from the UPS HAT
     /api/shutdown      POST: power the Pi off safely
-    /api/sets/start    POST {"lift": ...}: start tracking a set
-    /api/sets/stop     POST: stop tracking and save to data/sets/<lift>/
+    /api/sets/start    POST {"lift", "weight_kg", "reps"}: start tracking a set
+    /api/sets/stop     POST: stop, save to data/sets/<lift>/, return the
+                       set with its analysis (example data for now)
     /api/sets/status   is a set being tracked, or how did the last one end
+    /api/sets/<lift>/unrated          today's latest set, if not rated yet
+    /api/sets/<lift>/<file>           PATCH: correct weight/reps, add your RPE
+    /api/sets/<lift>/<file>/discard   POST: hide a set (restorable)
+    /api/sets/<lift>/<file>/restore   POST: undo a discard
     /api/status, /api/imu   Pi and sensor readings
 
 Run on the Pi (from the project folder, with the venv active):
@@ -36,6 +41,7 @@ import subprocess
 import sys
 import threading
 import time
+from datetime import date, datetime
 from pathlib import Path
 
 from flask import Flask, abort, jsonify, redirect, render_template, request, url_for
@@ -44,6 +50,11 @@ PROJECT_DIR = Path(__file__).resolve().parents[1]
 # Let this script import the rpecalc package from src/ without installing it.
 sys.path.insert(0, str(PROJECT_DIR / "src"))
 
+from rpecalc.analysis import analyse_set  # noqa: E402
+from rpecalc.recording import MAX_REPS, MAX_WEIGHT_KG, read_set_details  # noqa: E402
+from rpecalc.sets import (  # noqa: E402
+    SET_NAME, SetNotFound, discard_set, latest_set, list_sets, restore_set, set_path, update_set,
+)
 from rpecalc.tracker import Tracker, TrackerBusy, TrackerIdle  # noqa: E402
 
 # Saved sets go in data/sets/<lift>/. data/ is git-ignored: it's personal data.
@@ -240,15 +251,53 @@ def add_lifts():
     return {"lifts": LIFTS}
 
 
+def day_label(day: date) -> str:
+    """"today", "yesterday", "Tue", or "3 Dec" for anything older than a week."""
+    days_ago = (date.today() - day).days
+    if days_ago == 0:
+        return "today"
+    if days_ago == 1:
+        return "yesterday"
+    if 0 < days_ago < 7:
+        return day.strftime("%a")
+    return f"{day.day} {day.strftime('%b')}"
+
+
+def set_day(path: Path) -> date | None:
+    """The local date a set was recorded, from its file name."""
+    match = SET_NAME.match(path.name)
+    return datetime.strptime(match.group(1), "%Y-%m-%d_%H-%M-%S").date() if match else None
+
+
+def format_kg(kg: float) -> str:
+    return f"{kg:g} kg"
+
+
+def last_set_summary(lift: str) -> str | None:
+    """e.g. "Last set 100 kg × 5, today" for the lift's most recent set."""
+    path = latest_set(SETS_DIR, lift)
+    if path is None:
+        return "No sets yet"
+    details = read_set_details(path)
+    day = set_day(path)
+    when = day_label(day) if day is not None else ""
+    if details["weight_kg"] is not None and details["reps"] is not None:
+        load = f"{format_kg(details['weight_kg'])} × {details['reps']}"
+        return f"Last set {load}, {when}" if when else f"Last set {load}"
+    # Older sets saved before weight and reps were asked for.
+    return f"Last set recorded {when}" if when else "Sets recorded"
+
+
 @app.route("/")
 def index():
     """The main dashboard."""
-    return render_template("index.html")
+    last_sets = {key: last_set_summary(key) for key in LIFTS}
+    return render_template("index.html", last_sets=last_sets)
 
 
 @app.route("/lift/<lift>")
 def lift(lift):
-    """Where a set will be recorded. Empty for now."""
+    """Record a set: weight and reps, Start/Stop, then rate it and see its graphs."""
     if lift not in LIFTS:
         abort(404)
     return render_template("lift.html", lift=lift)
@@ -261,10 +310,10 @@ def history_default():
 
 @app.route("/history/<lift>")
 def history(lift):
-    """Past sets for one lift. Empty for now."""
+    """Past sets for one lift. Only says how many there are, for now."""
     if lift not in LIFTS:
         abort(404)
-    return render_template("history.html", lift=lift)
+    return render_template("history.html", lift=lift, set_count=len(list_sets(SETS_DIR, lift)))
 
 
 @app.route("/api/battery")
@@ -331,7 +380,7 @@ def imu():
     try:
         return jsonify(read_imu())
     except (OSError, ImportError) as err:
-        return jsonify(error=f"Can't read MPU6050: {err}"), 503
+        return jsonify(error=f"Can't read the MPU6050: {err}"), 503
 
 
 # --- Tracking sets -------------------------------------------------------------
@@ -353,10 +402,26 @@ def get_tracker() -> Tracker:
 
 @app.route("/api/sets/start", methods=["POST"])
 def start_set():
-    """Start tracking a set. Body: {"lift": "squat" | "bench" | "deadlift"}."""
-    lift = (request.get_json(silent=True) or {}).get("lift")
+    """Start tracking a set.
+
+    Body: {"lift": "squat" | "bench" | "deadlift", "weight_kg": 100, "reps": 5}
+    """
+    body = request.get_json(silent=True) or {}
+    lift = body.get("lift")
     if lift not in LIFTS:
         return jsonify(error=f"Unknown lift: {lift!r}"), 400
+
+    # Weight and reps are required: without them the set can't be grouped
+    # with others of the same load later.
+    try:
+        weight_kg = float(body.get("weight_kg"))
+        reps = int(body.get("reps"))
+    except (TypeError, ValueError):
+        return jsonify(error="Enter the weight and reps before recording."), 400
+    if not 0 < weight_kg <= MAX_WEIGHT_KG:
+        return jsonify(error=f"Weight must be between 0 and {MAX_WEIGHT_KG:g} kg."), 400
+    if not 1 <= reps <= MAX_REPS:
+        return jsonify(error=f"Reps must be between 1 and {MAX_REPS}."), 400
 
     # Check the sensor answers before starting, so the phone hears about a
     # problem now rather than finding an empty set later.
@@ -366,28 +431,141 @@ def start_set():
         return jsonify(error=f"Can't reach the sensor: {err}"), 503
 
     try:
-        get_tracker().start(lift)
+        get_tracker().start(lift, weight_kg=weight_kg, reps=reps)
     except TrackerBusy as err:
         return jsonify(error=str(err).capitalize() + ".", **get_tracker().status()), 409
     return jsonify(get_tracker().status())
 
 
+def describe_set(result) -> dict:
+    """A finished set as JSON, with its analysis (bar speed, RPE) when it was saved.
+
+    Details come from the saved file, so corrections made after the set show up.
+    """
+    data = result.to_dict()
+    if result.path is not None and result.path.is_file():
+        details = read_set_details(result.path)
+        data.update(
+            weight_kg=details["weight_kg"], reps=details["reps"],
+            reported_rpe=details["reported_rpe"],
+        )
+        data["analysis"] = analyse_set(result.lift, data["reps"], seed=result.path.name)
+    return data
+
+
+def tracker_status() -> dict:
+    status = get_tracker().status()
+    last = get_tracker().last_result
+    # A discarded set is gone as far as the page is concerned.
+    if not status["tracking"] and last is not None and (last.path is None or last.path.is_file()):
+        status["last_set"] = describe_set(last)
+    return status
+
+
+def describe_saved(lift: str, name: str) -> dict:
+    """A saved set as JSON, in the same shape as describe_set."""
+    path = set_path(SETS_DIR, lift, name)
+    details = read_set_details(path)
+    last = get_tracker().last_result
+    extra = last.to_dict() if last is not None and last.path == path else {}
+    return {
+        **extra,
+        "lift": lift,
+        "file": name,
+        "weight_kg": details["weight_kg"],
+        "reps": details["reps"],
+        "reported_rpe": details["reported_rpe"],
+        "analysis": analyse_set(lift, details["reps"], seed=name),
+    }
+
+
 @app.route("/api/sets/stop", methods=["POST"])
 def stop_set():
-    """Stop tracking and save the set."""
+    """Stop tracking, save the set, and return it with its analysis."""
     try:
         result = get_tracker().stop()
     except TrackerIdle:
         # Already stopped (Stop tapped twice, or the time limit got there
         # first): report the last set rather than an error.
-        return jsonify(get_tracker().status()), 409
-    return jsonify(result.to_dict())
+        return jsonify(tracker_status()), 409
+    return jsonify(describe_set(result))
 
 
 @app.route("/api/sets/status")
 def set_status():
     """Whether a set is being tracked, or how the last one ended."""
-    return jsonify(get_tracker().status())
+    return jsonify(tracker_status())
+
+
+@app.route("/api/sets/<lift>/unrated")
+def unrated_set(lift):
+    """Today's most recent set for this lift, if it hasn't been rated yet.
+
+    The lift page reopens it, so a set isn't lost from rating just because
+    the page was reloaded or closed after Stop. {"set": null} if there's none.
+    """
+    if lift not in LIFTS:
+        abort(404)
+    path = latest_set(SETS_DIR, lift)
+    if path is None or set_day(path) != date.today():
+        return jsonify(set=None)
+    if read_set_details(path)["reported_rpe"] is not None:
+        return jsonify(set=None)
+    return jsonify(set=describe_saved(lift, path.name))
+
+
+def saved_set_path(lift: str, name: str) -> Path:
+    if lift not in LIFTS:
+        raise SetNotFound(name)
+    return set_path(SETS_DIR, lift, name)
+
+
+@app.route("/api/sets/<lift>/<name>", methods=["PATCH"])
+def edit_set(lift, name):
+    """Correct a saved set or add how hard it felt.
+
+    Body: any of {"weight_kg": 100, "reps": 5, "reported_rpe": 8.5}.
+    "reported_rpe": null removes the rating.
+    """
+    body = request.get_json(silent=True) or {}
+    try:
+        path = saved_set_path(lift, name)
+        weight_kg = float(body["weight_kg"]) if "weight_kg" in body else None
+        reps = int(body["reps"]) if "reps" in body else None
+        rpe = body.get("reported_rpe")
+        update_set(
+            path, weight_kg=weight_kg, reps=reps,
+            reported_rpe=float(rpe) if rpe is not None else None,
+            clear_rpe="reported_rpe" in body and rpe is None,
+        )
+    except SetNotFound:
+        return jsonify(error="That set isn't on the Pi any more."), 404
+    except (TypeError, ValueError) as err:
+        message = str(err) if str(err)[:1].isupper() else "Check the weight, reps and RPE."
+        return jsonify(error=message), 400
+    return jsonify(describe_saved(lift, name))
+
+
+@app.route("/api/sets/<lift>/<name>/discard", methods=["POST"])
+def discard(lift, name):
+    """Throw a set away (a false start, say). Restorable with /restore."""
+    try:
+        discard_set(saved_set_path(lift, name))
+    except SetNotFound:
+        return jsonify(error="That set isn't on the Pi any more."), 404
+    return jsonify(ok=True)
+
+
+@app.route("/api/sets/<lift>/<name>/restore", methods=["POST"])
+def restore(lift, name):
+    """Undo a discard."""
+    try:
+        restore_set(saved_set_path(lift, name))
+    except SetNotFound:
+        return jsonify(error="That set can't be restored."), 404
+    except FileExistsError:
+        return jsonify(error="That set has already been restored."), 409
+    return jsonify(describe_saved(lift, name))
 
 
 if __name__ == "__main__":

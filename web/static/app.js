@@ -78,7 +78,7 @@ if (sheet) {
         // Demo mode: nothing really shuts down, so pretend.
         await sleep(3000);
         document.getElementById("done-detail").textContent =
-          "Demo mode: nothing was shut down.";
+          "This is demo mode, so nothing was shut down.";
         document.getElementById("demo-close").hidden = false;
       } else {
         await waitUntilOffline();
@@ -86,7 +86,7 @@ if (sheet) {
       showStep("done");
     } catch (err) {
       document.getElementById("error-detail").textContent =
-        err.message || "Couldn't reach the Pi. Check your phone is on its Wi-Fi.";
+        err.message || "Couldn't reach the Pi. Check that your phone is on the Pi's Wi-Fi.";
       showStep("error");
     }
   });

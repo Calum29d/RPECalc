@@ -16,6 +16,7 @@
   <header class="topbar">
     {% block topbar_left %}{% endblock %}
 
+    <div class="topbar-right">
     <!-- Filled in by app.js from /api/battery. -->
     <div class="battery" id="battery" role="status" aria-label="Pi battery: checking">
       <span class="battery-text">–</span>
@@ -23,6 +24,8 @@
         <span class="battery-fill"></span>
         <svg class="battery-bolt" viewBox="0 0 10 16"><path d="M6 0 0 9h4l-1 7 7-10H6z"/></svg>
       </span>
+    </div>
+    {% block topbar_right %}{% endblock %}
     </div>
   </header>
 

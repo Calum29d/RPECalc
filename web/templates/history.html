@@ -9,6 +9,8 @@
   </a>
 {% endblock %}
 
+{% block main_class %}history-page{% endblock %}
+
 {% block content %}
   <h1 class="page-title">Past lifts</h1>
 
@@ -19,4 +21,15 @@
          {% if key == lift %}aria-current="page"{% endif %}>{{ name }}</a>
     {% endfor %}
   </nav>
+
+  <div class="empty-state">
+    {% if set_count == 0 %}
+      <h2>No {{ lifts[lift] | lower }} sets yet</h2>
+      <p>Sets you record on the {{ lifts[lift] }} page will show up here.</p>
+      <a class="button button-outline" href="{{ url_for('lift', lift=lift) }}">Record a {{ lifts[lift] | lower }} set</a>
+    {% else %}
+      <h2>{{ set_count }} {{ lifts[lift] | lower }} {{ "set" if set_count == 1 else "sets" }} saved</h2>
+      <p>They're stored on the Pi. This page doesn't list them yet.</p>
+    {% endif %}
+  </div>
 {% endblock %}

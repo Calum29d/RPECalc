@@ -3,6 +3,7 @@
 {% block title %}{{ lifts[lift] }} – RPECalc{% endblock %}
 
 {% block scripts %}
+  <script src="{{ url_for('static', filename='charts.js') }}" defer></script>
   <script src="{{ url_for('static', filename='lift.js') }}" defer></script>
 {% endblock %}
 
@@ -19,19 +20,91 @@
   <h1 class="lift-title">{{ lifts[lift] }}</h1>
 
   <!-- The recorder. lift.js switches data-state between
-       idle -> starting -> tracking -> saved, and fills in the text. -->
+       idle -> starting -> tracking -> saved, and fills in the text.
+       data-editing="true" on a saved set shows the weight and reps again. -->
   <section class="recorder" id="recorder" data-lift="{{ lift }}" data-lift-name="{{ lifts[lift] }}" data-state="idle">
-    <div class="recorder-display">
-      <p class="recorder-status"><span class="recording-dot" aria-hidden="true"></span><span id="rec-status">Ready to record</span></p>
+
+    <!-- Recording and after: status, the timer, and a summary of the set. -->
+    <div class="recorder-display" id="rec-display">
+      <p class="recorder-status"><span class="recording-dot" aria-hidden="true"></span><span id="rec-status"></span></p>
       <p class="recorder-time" id="rec-time" role="timer">0:00</p>
-      <p class="recorder-hint" id="rec-hint">Start recording, then open your camera to film the set. Tracking carries on while you film.</p>
+      <p class="recorder-summary">
+        <span id="rec-summary"></span>
+        <button type="button" class="link-button" id="rec-edit" hidden>Edit</button>
+      </p>
+    </div>
+
+    <!-- What's being lifted. The centre of the page before a set, because
+         it's what you check before you lift. -->
+    <div class="set-details" id="set-details">
+      <div class="stepper">
+        <label for="weight">Weight <span class="unit">kg</span></label>
+        <div class="stepper-control">
+          <button type="button" class="step" data-target="weight" data-step="-2.5" aria-label="Decrease weight by 2.5 kg">−</button>
+          <input id="weight" type="number" inputmode="decimal" min="0.5" max="500" step="0.5" placeholder="–" autocomplete="off" aria-describedby="weight-error">
+          <button type="button" class="step" data-target="weight" data-step="2.5" aria-label="Increase weight by 2.5 kg">+</button>
+        </div>
+        <p class="field-error" id="weight-error" hidden></p>
+      </div>
+      <div class="stepper">
+        <label for="reps">Reps</label>
+        <div class="stepper-control">
+          <button type="button" class="step" data-target="reps" data-step="-1" aria-label="One rep fewer">−</button>
+          <input id="reps" type="number" inputmode="numeric" min="1" max="30" step="1" placeholder="–" autocomplete="off" aria-describedby="reps-error">
+          <button type="button" class="step" data-target="reps" data-step="1" aria-label="One rep more">+</button>
+        </div>
+        <p class="field-error" id="reps-error" hidden></p>
+      </div>
+      <p class="recorder-hint" id="rec-hint">Tap Start recording, then film the set in your camera app. Hold − or + to change the numbers faster.</p>
+    </div>
+
+    <!-- After a set: how hard it felt, then the graphs (filled in by charts.js). -->
+    <div class="results" id="results" hidden>
+      <section class="chart-card rating" aria-labelledby="rating-title">
+        <h2 id="rating-title">How hard was that?</h2>
+        <p class="chart-sub" id="rating-sub">Tap your RPE. Tap it again to clear it.</p>
+        <div class="rating-scale" role="group" aria-labelledby="rating-title" id="rating-scale">
+          {% for value in ["6", "6.5", "7", "7.5", "8", "8.5", "9", "9.5", "10"] %}
+            <button type="button" class="rating-option" data-rpe="{{ value }}" aria-pressed="false">{{ value }}</button>
+          {% endfor %}
+        </div>
+        <p class="rating-compare" id="rating-compare" aria-live="polite"></p>
+      </section>
+
+      <article class="chart-card" aria-labelledby="velocity-title">
+        <header class="chart-head">
+          <h2 id="velocity-title">Bar speed per rep</h2>
+          <span class="example-tag" data-example hidden>Example data</span>
+        </header>
+        <p class="chart-sub" id="velocity-sub"></p>
+        <div class="chart" id="velocity-chart"></div>
+      </article>
+
+      <article class="chart-card" aria-labelledby="rpe-title">
+        <header class="chart-head">
+          <h2 id="rpe-title">Estimated RPE</h2>
+          <span class="example-tag" data-example hidden>Example data</span>
+        </header>
+        <p class="hero-figure" id="rpe-value"></p>
+        <p class="chart-sub">How hard each rep was, estimated from bar speed</p>
+        <div class="chart" id="rpe-chart"></div>
+      </article>
     </div>
 
     <p class="recorder-error" id="rec-error" role="alert" hidden></p>
 
+    <!-- Shown after Discard set, so a slip can be undone. -->
+    <div class="undo-bar" id="undo-bar" role="status" hidden>
+      <span>Set discarded.</span>
+      <button type="button" class="link-button" id="undo-discard">Undo</button>
+    </div>
+
     <div class="recorder-actions">
       <button type="button" class="button button-primary" id="rec-start">Start recording</button>
-      <button type="button" class="button button-outline" id="rec-stop" hidden>Stop</button>
+      <button type="button" class="button button-primary" id="rec-stop" hidden>Stop</button>
+      <button type="button" class="button button-primary" id="edit-save" hidden>Save changes</button>
+      <button type="button" class="button button-plain" id="edit-cancel" hidden>Cancel</button>
+      <button type="button" class="button button-plain button-quiet-danger" id="rec-discard" hidden>Discard set</button>
     </div>
   </section>
 {% endblock %}
