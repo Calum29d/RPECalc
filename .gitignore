@@ -45,3 +45,8 @@ secrets/
 .DS_Store
 Thumbs.db
 desktop.ini
+
+# --- Local-only work (not part of the Pi software) ---
+# Case design (OpenSCAD, STLs, previews) and Claude Code config stay on this PC.
+hardware/
+.claude/

@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <!-- Makes the page scale properly on a phone instead of showing a zoomed-out desktop view. -->
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>RPECalc</title>
+  <style>
+    body {
+      font-family: system-ui, sans-serif;
+      max-width: 28rem;
+      margin: 2rem auto;
+      padding: 0 1rem;
+      background: #111;
+      color: #eee;
+    }
+    h1 { margin-bottom: 0.25rem; }
+    .subtitle { color: #999; margin-top: 0; }
+    dl { display: grid; grid-template-columns: auto 1fr; gap: 0.5rem 1rem; }
+    dt { color: #999; }
+    dd { margin: 0; font-variant-numeric: tabular-nums; }
+    .error { color: #f77; }
+    h2 { margin-top: 2rem; font-size: 1.1rem; }
+    .axis { display: grid; grid-template-columns: 1.5rem 5.5rem 1fr; align-items: center; gap: 0.5rem; margin: 0.4rem 0; font-variant-numeric: tabular-nums; }
+    .axis .label { color: #999; }
+    /* Bar centred on zero: left half is negative, right half positive. */
+    .track { position: relative; height: 0.7rem; background: #222; border-radius: 0.35rem; }
+    .track::after { content: ""; position: absolute; left: 50%; top: -2px; bottom: -2px; width: 1px; background: #555; }
+    .bar { position: absolute; top: 0; bottom: 0; border-radius: 0.35rem; background: #4da3ff; }
+    .gyro .bar { background: #ffb44d; }
+  </style>
+</head>
+<body>
+  <h1>RPECalc</h1>
+  <p class="subtitle">Served by Flask from the Raspberry Pi</p>
+
+  <dl>
+    <dt>Host</dt>          <dd id="hostname">…</dd>
+    <dt>Server uptime</dt> <dd id="uptime">…</dd>
+    <dt>CPU temp</dt>      <dd id="temp">…</dd>
+  </dl>
+  <p id="message"></p>
+
+  <h2>Accelerometer <span class="subtitle">(g)</span></h2>
+  <div id="accel"></div>
+  <h2>Gyroscope <span class="subtitle">(°/s)</span></h2>
+  <div id="gyro" class="gyro"></div>
+  <p class="subtitle">Sensor temp: <span id="imu-temp">…</span> · <span id="imu-total">…</span></p>
+  <p id="imu-message"></p>
+
+  <script>
+    // Ask the Flask API for the latest status and put it on the page.
+    async function refresh() {
+      const message = document.getElementById("message");
+      try {
+        const response = await fetch("/api/status");
+        const data = await response.json();
+        document.getElementById("hostname").textContent = data.hostname;
+        document.getElementById("uptime").textContent = data.server_uptime_s + " s";
+        document.getElementById("temp").textContent =
+          data.cpu_temperature_c === null ? "n/a" : data.cpu_temperature_c.toFixed(1) + " °C";
+        message.textContent = "";
+      } catch (err) {
+        message.textContent = "Can't reach the Pi";
+        message.className = "error";
+      }
+    }
+
+    refresh();
+    setInterval(refresh, 2000);  // update every 2 seconds
+
+    // Build one row (label, number, bar) per axis.
+    function makeRows(containerId) {
+      const container = document.getElementById(containerId);
+      return ["x", "y", "z"].map(name => {
+        const row = document.createElement("div");
+        row.className = "axis";
+        row.innerHTML = `<span class="label">${name}</span><span class="value">…</span>
+                         <div class="track"><div class="bar"></div></div>`;
+        container.appendChild(row);
+        return { value: row.querySelector(".value"), bar: row.querySelector(".bar") };
+      });
+    }
+    const accelRows = makeRows("accel");
+    const gyroRows = makeRows("gyro");
+
+    // Show a value as a bar growing left or right from the centre line.
+    function show(row, v, fullScale, digits) {
+      row.value.textContent = (v >= 0 ? "+" : "") + v.toFixed(digits);
+      const half = Math.min(Math.abs(v) / fullScale, 1) * 50;  // % of track width
+      row.bar.style.left = (v >= 0 ? 50 : 50 - half) + "%";
+      row.bar.style.width = half + "%";
+    }
+
+    async function refreshImu() {
+      const message = document.getElementById("imu-message");
+      try {
+        const response = await fetch("/api/imu");
+        const data = await response.json();
+        if (!response.ok) throw new Error(data.error);
+        data.accel_g.forEach((v, i) => show(accelRows[i], v, 2, 3));
+        data.gyro_dps.forEach((v, i) => show(gyroRows[i], v, 250, 1));
+        document.getElementById("imu-temp").textContent = data.temperature_c.toFixed(1) + " °C";
+        const total = Math.hypot(...data.accel_g);
+        document.getElementById("imu-total").textContent = "total accel " + total.toFixed(2) + " g";
+        message.textContent = "";
+      } catch (err) {
+        message.textContent = err.message || "Can't read the sensor";
+        message.className = "error";
+      }
+    }
+
+    refreshImu();
+    setInterval(refreshImu, 100);  // 10 times a second
+  </script>
+</body>
+</html>
