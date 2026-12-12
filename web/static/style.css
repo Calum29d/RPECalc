@@ -1,0 +1,457 @@
+/* RPECalc phone dashboard: night theme.
+   Designed for phones only. On a wider screen it stays phone-width and centred.
+
+   Mood: formal and calm, like an instrument panel at night. The palette is
+   the user's own four colours. Cool Steel is reserved for information that
+   matters (and, later, the data in graphs), so it always stands out. The
+   three lifts look identical on purpose. */
+
+/* IBM Plex Sans, served from the Pi itself (static/fonts/) because there's
+   no internet in the gym. Until the files are there, the phone's own font
+   is used instead. font-display: swap shows text straight away either way. */
+@font-face {
+  font-family: "IBM Plex Sans";
+  src: url("fonts/ibm-plex-sans-400.woff2") format("woff2");
+  font-weight: 400;
+  font-display: swap;
+}
+@font-face {
+  font-family: "IBM Plex Sans";
+  src: url("fonts/ibm-plex-sans-500.woff2") format("woff2");
+  font-weight: 500;
+  font-display: swap;
+}
+@font-face {
+  font-family: "IBM Plex Sans";
+  src: url("fonts/ibm-plex-sans-600.woff2") format("woff2");
+  font-weight: 600;
+  font-display: swap;
+}
+
+:root {
+  /* The palette */
+  --carbon-black: #1C2321;
+  --cool-steel: #7D98A1;
+  --blue-slate: #5E6572;
+  --powder-blue: #A9B4C2;
+
+  /* What each colour is used for */
+  --night: var(--carbon-black);  /* page background */
+  --panel: #262F2D;              /* raised surfaces (lift buttons, the sheet):
+                                    carbon black lifted a step. Blue Slate is
+                                    too light to put text on. */
+  --panel-press: #2F3937;        /* a panel while it's being pressed */
+  --line: var(--blue-slate);     /* borders and dividers */
+  --ink: var(--powder-blue);     /* main text (7.6:1 on the background) */
+  --muted: #8A94A1;              /* secondary text: between Powder Blue and
+                                    Blue Slate, still easy to read (5.2:1) */
+  --accent: var(--cool-steel);   /* IMPORTANT INFORMATION ONLY: the selected
+                                    tab, lift arrows, charging, focus rings,
+                                    and later the data in graphs (5.2:1) */
+  --danger: #C9605A;             /* shut down, low battery (not in the palette:
+                                    a warning needs to read as one) */
+  --ok: var(--cool-steel);       /* "safe to switch off" */
+
+  --sans: "IBM Plex Sans", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+
+  --radius-panel: 0.9rem;
+  --radius-control: 0.7rem;
+  --pad: 1.25rem;
+
+  color-scheme: dark;
+}
+
+*, *::before, *::after { box-sizing: border-box; }
+
+/* Make the hidden attribute always win, even over classes that set display. */
+[hidden] { display: none !important; }
+
+html {
+  font: 100%/1.45 var(--sans);
+  -webkit-text-size-adjust: 100%;
+  background: var(--night);
+  color: var(--ink);
+}
+
+body {
+  margin: 0 auto;
+  max-width: 30rem;
+  min-height: 100dvh;
+  display: flex;
+  flex-direction: column;
+  padding:
+    max(env(safe-area-inset-top), 0.75rem)
+    max(env(safe-area-inset-right), var(--pad))
+    max(env(safe-area-inset-bottom), var(--pad))
+    max(env(safe-area-inset-left), var(--pad));
+  -webkit-tap-highlight-color: transparent;
+}
+
+/* Every tappable thing: no 300 ms double-tap-zoom wait. */
+a, button { touch-action: manipulation; }
+
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+}
+
+/* Shared line-icon style (power, back, chevrons). */
+.power svg, .back svg, .lift-button svg {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/* --- Top bar: shut down (or back) on the left, battery on the right ---- */
+
+.topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 2.75rem;
+}
+
+.power, .back {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  min-height: 2.75rem;          /* 44 px: a comfortable thumb target */
+  margin-left: -0.5rem;
+  padding: 0 0.5rem;
+  border: 0;
+  border-radius: var(--radius-control);
+  background: none;
+  color: var(--muted);
+  font: inherit;
+  font-size: 0.9375rem;
+  font-weight: 500;
+  text-decoration: none;
+  cursor: pointer;
+  transition: background-color 120ms ease-out, color 120ms ease-out;
+}
+.power:active, .back:active { background: var(--panel); color: var(--ink); }
+.power svg, .back svg { width: 1.2rem; height: 1.2rem; }
+
+/* Battery: a small drawn cell whose fill width is set from JavaScript. */
+.battery {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  margin-left: auto;
+  color: var(--muted);
+  font-size: 0.9375rem;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+
+.battery-icon {
+  position: relative;
+  width: 1.65rem;
+  height: 0.85rem;
+  border: 1.5px solid currentColor;
+  border-radius: 0.22rem;
+  padding: 1.5px;
+}
+.battery-icon::after {          /* the terminal nub */
+  content: "";
+  position: absolute;
+  right: -4.5px;
+  top: 50%;
+  width: 2px;
+  height: 0.32rem;
+  transform: translateY(-50%);
+  border-radius: 0 1px 1px 0;
+  background: currentColor;
+}
+.battery-fill {
+  display: block;
+  height: 100%;
+  width: calc(var(--level, 0) * 1%);
+  border-radius: 1px;
+  background: var(--ink);
+  transition: width 400ms ease-out;
+}
+.battery-bolt {
+  display: none;
+  position: absolute;
+  inset: 0;
+  margin: auto;
+  height: 0.7rem;
+  fill: var(--accent);
+  stroke: var(--night);
+  stroke-width: 1.2;
+}
+.battery.is-charging .battery-bolt { display: block; }
+.battery.is-low { color: var(--danger); }
+.battery.is-low .battery-fill { background: var(--danger); }
+.battery.is-unknown .battery-fill { background: transparent; }
+
+/* --- Page titles ---------------------------------------------------------- */
+
+.page-title {
+  margin: 1.5rem 0 1.25rem;
+  font-family: var(--sans);
+  font-size: 2rem;
+  font-weight: 500;
+  line-height: 1.1;
+  letter-spacing: -0.01em;
+}
+
+/* --- Main dashboard: the three lifts ------------------------------------- */
+
+.dashboard {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+}
+
+.lifts {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  margin-bottom: 0.75rem;
+}
+
+.lift-button {
+  flex: 1;
+  min-height: 6rem;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 1.25rem 0 1.5rem;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-panel);
+  background: var(--panel);
+  color: var(--ink);
+  font-family: var(--sans);
+  font-size: 2.25rem;
+  font-weight: 500;
+  line-height: 1;
+  letter-spacing: -0.01em;
+  text-decoration: none;
+  transition: background-color 110ms ease-out, transform 110ms ease-out;
+}
+.lift-button:active { background: var(--panel-press); transform: scale(0.985); }
+.lift-button svg { width: 1.35rem; height: 1.35rem; color: var(--accent); flex-shrink: 0; }
+
+/* --- Buttons --------------------------------------------------------------- */
+
+.button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  min-height: 3.5rem;
+  padding: 0 1rem;
+  border: 0;
+  border-radius: var(--radius-control);
+  font: inherit;
+  font-size: 1.0625rem;
+  font-weight: 600;
+  text-decoration: none;
+  cursor: pointer;
+  transition: transform 110ms ease-out, background-color 110ms ease-out;
+}
+.button:active { transform: scale(0.985); }
+
+.button-outline {
+  border: 1px solid var(--line);
+  background: transparent;
+  color: var(--ink);
+}
+.button-outline:active { background: var(--panel); }
+
+/* The main action on a screen (Start recording). Cool Steel, because
+   starting a set is the most important thing you do here. */
+.button-primary { background: var(--accent); color: var(--night); }
+.button-primary:active { filter: brightness(0.9); }
+.button:disabled { opacity: 0.6; cursor: default; }
+
+.button-danger { background: var(--danger); color: #fff; }
+.button-danger:active { filter: brightness(0.9); }
+
+.button-plain { background: transparent; color: var(--muted); }
+.button-plain:active { background: var(--panel-press); color: var(--ink); }
+
+/* --- Shut-down sheet ------------------------------------------------------ */
+
+.sheet {
+  /* A bottom sheet: anchored to the bottom edge, within thumb reach. */
+  position: fixed;
+  inset: auto 0 0;
+  width: 100%;
+  max-width: 30rem;
+  margin: 0 auto;
+  padding: 1.75rem var(--pad) max(env(safe-area-inset-bottom), var(--pad));
+  border: 0;
+  border-top: 1px solid var(--line);
+  border-radius: 1.4rem 1.4rem 0 0;
+  background: var(--panel);
+  color: var(--ink);
+  text-align: center;
+}
+.sheet::backdrop { background: rgb(4 7 12 / 0.65); }
+
+.sheet[open] { animation: sheet-in 320ms cubic-bezier(0.2, 0.9, 0.25, 1); }
+.sheet[open]::backdrop { animation: fade-in 320ms ease-out; }
+
+@keyframes sheet-in { from { transform: translateY(100%); } }
+@keyframes fade-in  { from { opacity: 0; } }
+
+.sheet h2 {
+  margin: 0 0 0.5rem;
+  font-family: var(--sans);
+  font-size: 1.5rem;
+  font-weight: 500;
+}
+.sheet p {
+  margin: 0 auto 1.5rem;
+  max-width: 22rem;
+  color: var(--muted);
+}
+.sheet .button + .button { margin-top: 0.5rem; }
+
+.spinner {
+  display: block;
+  width: 2.25rem;
+  height: 2.25rem;
+  margin: 0.25rem auto 1rem;
+  border: 2px solid var(--line);
+  border-top-color: var(--ink);
+  border-radius: 50%;
+  animation: spin 900ms linear infinite;
+}
+@keyframes spin { to { transform: rotate(360deg); } }
+
+.done-mark {
+  display: block;
+  width: 3rem;
+  height: 3rem;
+  margin: 0.25rem auto 1rem;
+  fill: none;
+  stroke: var(--ok);
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/* --- Lift page -------------------------------------------------------------- */
+
+.lift-title {
+  margin: 1.5rem 0 0;
+  font-family: var(--sans);
+  font-size: 2.75rem;
+  font-weight: 500;
+  line-height: 1.05;
+  letter-spacing: -0.015em;
+}
+
+/* --- Past lifts: tabs ------------------------------------------------------- */
+
+.segments {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  border-bottom: 1px solid var(--line);
+}
+
+.segment {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 2.75rem;
+  margin-bottom: -1px;          /* sit the selected underline on the border */
+  border-bottom: 2px solid transparent;
+  color: var(--muted);
+  font-weight: 500;
+  text-decoration: none;
+}
+.segment:active { color: var(--ink); }
+.segment[aria-current="page"] { border-bottom-color: var(--accent); color: var(--ink); }
+
+/* --- Recorder (on each lift page) ------------------------------------------
+   The timer is the centrepiece: Cool Steel while recording, because it's
+   the one thing you glance at mid-set. The buttons sit at the bottom, in
+   thumb reach. */
+
+.lift-page {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+}
+
+.recorder {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+}
+
+.recorder-display {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 2rem 0;
+  text-align: center;
+}
+
+.recorder-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin: 0;
+  color: var(--muted);
+  font-weight: 500;
+}
+
+.recorder-time {
+  margin: 0.25rem 0 0.75rem;
+  color: var(--muted);
+  font-size: 5rem;
+  font-weight: 500;
+  line-height: 1;
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;   /* digits don't jiggle as they change */
+}
+[data-state="tracking"] .recorder-time { color: var(--accent); }
+[data-state="saved"] .recorder-time { color: var(--ink); }
+[data-state="tracking"] .recorder-status,
+[data-state="saved"] .recorder-status { color: var(--ink); }
+
+.recorder-hint {
+  max-width: 19rem;
+  margin: 0;
+  color: var(--muted);
+}
+
+/* A slow pulse shows tracking is live, even at a glance from across the room. */
+.recording-dot {
+  display: none;
+  width: 0.6rem;
+  height: 0.6rem;
+  border-radius: 50%;
+  background: var(--accent);
+}
+[data-state="tracking"] .recording-dot {
+  display: block;
+  animation: pulse 1.6s ease-in-out infinite;
+}
+@keyframes pulse { 50% { opacity: 0.25; } }
+
+.recorder-error {
+  margin: 0 0 1rem;
+  color: var(--danger);
+  text-align: center;
+}
+
+/* --- Reduced motion: keep the feedback, drop the movement ----------------- */
+
+@media (prefers-reduced-motion: reduce) {
+  .lift-button:active, .button:active { transform: none; }
+  [data-state="tracking"] .recording-dot { animation: none; }
+  .sheet[open] { animation: fade-in 200ms ease-out; }
+  .spinner { animation-duration: 2.4s; }
+}

@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+
+{% block title %}Past lifts – RPECalc{% endblock %}
+
+{% block topbar_left %}
+  <a class="back" href="{{ url_for('index') }}">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 5-7 7 7 7"/></svg>
+    Lifts
+  </a>
+{% endblock %}
+
+{% block content %}
+  <h1 class="page-title">Past lifts</h1>
+
+  <!-- One tab per lift. Each is a plain link, so it works without JavaScript. -->
+  <nav class="segments" aria-label="Lift">
+    {% for key, name in lifts.items() %}
+      <a class="segment" href="{{ url_for('history', lift=key) }}"
+         {% if key == lift %}aria-current="page"{% endif %}>{{ name }}</a>
+    {% endfor %}
+  </nav>
+{% endblock %}

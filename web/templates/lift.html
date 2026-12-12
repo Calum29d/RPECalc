@@ -1,0 +1,37 @@
+{% extends "base.html" %}
+
+{% block title %}{{ lifts[lift] }} – RPECalc{% endblock %}
+
+{% block scripts %}
+  <script src="{{ url_for('static', filename='lift.js') }}" defer></script>
+{% endblock %}
+
+{% block topbar_left %}
+  <a class="back" href="{{ url_for('index') }}">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 5-7 7 7 7"/></svg>
+    Lifts
+  </a>
+{% endblock %}
+
+{% block main_class %}lift-page{% endblock %}
+
+{% block content %}
+  <h1 class="lift-title">{{ lifts[lift] }}</h1>
+
+  <!-- The recorder. lift.js switches data-state between
+       idle -> starting -> tracking -> saved, and fills in the text. -->
+  <section class="recorder" id="recorder" data-lift="{{ lift }}" data-lift-name="{{ lifts[lift] }}" data-state="idle">
+    <div class="recorder-display">
+      <p class="recorder-status"><span class="recording-dot" aria-hidden="true"></span><span id="rec-status">Ready to record</span></p>
+      <p class="recorder-time" id="rec-time" role="timer">0:00</p>
+      <p class="recorder-hint" id="rec-hint">Start recording, then open your camera to film the set. Tracking carries on while you film.</p>
+    </div>
+
+    <p class="recorder-error" id="rec-error" role="alert" hidden></p>
+
+    <div class="recorder-actions">
+      <button type="button" class="button button-primary" id="rec-start">Start recording</button>
+      <button type="button" class="button button-outline" id="rec-stop" hidden>Stop</button>
+    </div>
+  </section>
+{% endblock %}

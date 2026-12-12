@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <!-- viewport-fit=cover lets the page use the whole phone screen; the CSS
+       keeps content clear of notches with env(safe-area-inset-*). -->
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <!-- Colours the phone's status bar to match the page. -->
+  <meta name="theme-color" content="#1C2321">
+  <title>{% block title %}RPECalc{% endblock %}</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+  <script src="{{ url_for('static', filename='app.js') }}" defer></script>
+  {% block scripts %}{% endblock %}
+</head>
+<body>
+  <header class="topbar">
+    {% block topbar_left %}{% endblock %}
+
+    <!-- Filled in by app.js from /api/battery. -->
+    <div class="battery" id="battery" role="status" aria-label="Pi battery: checking">
+      <span class="battery-text">–</span>
+      <span class="battery-icon" aria-hidden="true">
+        <span class="battery-fill"></span>
+        <svg class="battery-bolt" viewBox="0 0 10 16"><path d="M6 0 0 9h4l-1 7 7-10H6z"/></svg>
+      </span>
+    </div>
+  </header>
+
+  <main class="{% block main_class %}{% endblock %}">
+    {% block content %}{% endblock %}
+  </main>
+</body>
+</html>
