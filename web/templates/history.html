@@ -29,17 +29,21 @@
         <ul class="set-list">
           {% for set in day.sets %}
             <li class="set-row">
-              {% if set.load %}
-                <span class="set-load">{{ set.load }}</span>
-              {% else %}
-                <span class="set-load is-missing">No weight or reps</span>
-              {% endif %}
-              <span class="set-time">{{ set.time }}</span>
-              {% if set.rpe is not none %}
-                <span class="set-rpe">RPE {{ "%g" | format(set.rpe) }}</span>
-              {% else %}
-                <span class="set-rpe is-unrated">Not rated</span>
-              {% endif %}
+              <!-- The whole row opens the set's graphs. -->
+              <a class="set-link" href="{{ url_for('set_detail', lift=lift, name=set.file) }}">
+                {% if set.load %}
+                  <span class="set-load">{{ set.load }}</span>
+                {% else %}
+                  <span class="set-load is-missing">No weight or reps</span>
+                {% endif %}
+                <span class="set-time">{{ set.time }}</span>
+                {% if set.rpe is not none %}
+                  <span class="set-rpe">RPE {{ "%g" | format(set.rpe) }}</span>
+                {% else %}
+                  <span class="set-rpe is-unrated">Not rated</span>
+                {% endif %}
+                <svg class="set-chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg>
+              </a>
             </li>
           {% endfor %}
         </ul>

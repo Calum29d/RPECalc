@@ -72,21 +72,7 @@
         <p class="rating-compare" id="rating-compare" aria-live="polite"></p>
       </section>
 
-      <!-- Why there are no graphs, or caveats about them (from the analysis). -->
-      <div class="analysis-note" id="analysis-note" role="status" hidden></div>
-      <button type="button" class="link-button fix-reps" id="fix-reps" hidden></button>
-
-      <article class="card" id="speed-card" aria-labelledby="speed-title" hidden>
-        <h2 id="speed-title">Bar speed per rep</h2>
-        <p class="card-sub" id="speed-sub"></p>
-        <div class="chart" id="speed-chart"></div>
-      </article>
-
-      <article class="card" id="trace-card" aria-labelledby="trace-title" hidden>
-        <h2 id="trace-title">Bar velocity</h2>
-        <p class="card-sub">Up is above the line. Seconds along the bottom, each rep's lift shaded.</p>
-        <div class="chart" id="trace-chart"></div>
-      </article>
+      {% include "_set_graphs.html" %}
     </div>
 
     <p class="recorder-error" id="rec-error" role="alert" hidden></p>

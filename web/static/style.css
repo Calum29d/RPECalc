@@ -770,16 +770,44 @@ a, button { touch-action: manipulation; }
 }
 
 /* Load on the left, then the time; your RPE on the right. */
-.set-row {
+.set-row + .set-row { border-top: 1px solid var(--line); }
+.set-row:first-child .set-link { border-radius: var(--radius-panel) var(--radius-panel) 0 0; }
+.set-row:last-child .set-link { border-radius: 0 0 var(--radius-panel) var(--radius-panel); }
+.set-row:only-child .set-link { border-radius: var(--radius-panel); }
+
+/* The whole row is one link to the set's graphs. */
+.set-link {
   display: grid;
-  grid-template-columns: 1fr auto;
-  grid-template-areas: "load rpe" "time rpe";
+  grid-template-columns: 1fr auto auto;
+  grid-template-areas: "load rpe chevron" "time rpe chevron";
   align-items: center;
   column-gap: 1rem;
-  padding: 0.8rem 1rem;
+  padding: 0.8rem 0.75rem 0.8rem 1rem;
+  color: inherit;
+  text-decoration: none;
   font-variant-numeric: tabular-nums;
 }
-.set-row + .set-row { border-top: 1px solid var(--line); }
+.set-link:active { background: var(--panel-press); }
+.set-chevron {
+  grid-area: chevron;
+  width: 1.1rem;
+  height: 1.1rem;
+  fill: none;
+  stroke: var(--muted);
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/* --- One past set ---------------------------------------------------------- */
+
+.set-detail .page-title { margin-bottom: 0.35rem; }
+.set-detail-meta {
+  display: flex;
+  justify-content: space-between;
+  margin: 0 0 1.25rem;
+  color: var(--muted);
+}
 
 .set-load { grid-area: load; font-size: 1.0625rem; font-weight: 600; }
 .set-load.is-missing { color: var(--muted); font-weight: 400; }

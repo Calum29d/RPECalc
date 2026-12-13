@@ -3,7 +3,8 @@
 Pages (built from templates/, styled by static/style.css):
     /                  main dashboard: pick a lift, battery, shut down
     /lift/<lift>       record a set, then rate it, correct it or discard it
-    /history/<lift>    past sets for one lift (a count for now)
+    /history/<lift>    past sets for one lift, by day
+    /history/<lift>/<file>   one past set with its bar speed graphs
 
 JSON API (called by static/app.js and, later, the recording pages):
     /api/battery       charge from the UPS HAT
@@ -270,6 +271,7 @@ def past_sets(lift: str) -> list[dict]:
         if not days or days[-1]["heading"] != heading:
             days.append({"heading": heading, "sets": []})
         days[-1]["sets"].append({
+            "file": path.name,
             "time": started.strftime("%H:%M"),
             "load": load,
             "rpe": details["reported_rpe"],
@@ -283,6 +285,24 @@ def history(lift):
     if lift not in LIFTS:
         abort(404)
     return render_template("history.html", lift=lift, days=past_sets(lift))
+
+
+@app.route("/history/<lift>/<name>")
+def set_detail(lift, name):
+    """One past set: its load, when, its RPE, and the same graphs as after recording."""
+    try:
+        path = saved_set_path(lift, name)
+    except SetNotFound:
+        abort(404)
+    if not path.is_file():   # discarded, or never existed
+        abort(404)
+    details = describe_saved(lift, name)
+    started = datetime.strptime(SET_NAME.match(name).group(1), "%Y-%m-%d_%H-%M-%S")
+    load = None
+    if details["weight_kg"] is not None and details["reps"] is not None:
+        load = f"{format_kg(details['weight_kg'])} × {details['reps']}"
+    when = f"{day_heading(started.date())}, {started:%H:%M}"
+    return render_template("set.html", lift=lift, set=details, load=load, when=when)
 
 
 @app.route("/api/battery")

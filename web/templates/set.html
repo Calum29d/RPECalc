@@ -1,0 +1,38 @@
+{% extends "base.html" %}
+
+{% block title %}{{ lifts[lift] }} set – RPECalc{% endblock %}
+
+{% block scripts %}
+  <script src="{{ url_for('static', filename='charts.js') }}" defer></script>
+  <script src="{{ url_for('static', filename='set.js') }}" defer></script>
+{% endblock %}
+
+{% block topbar_left %}
+  <a class="back" href="{{ url_for('history', lift=lift) }}">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 5-7 7 7 7"/></svg>
+    Past lifts
+  </a>
+{% endblock %}
+
+{% block main_class %}history-page{% endblock %}
+
+{% block content %}
+  <!-- One saved set, read-only: what was lifted, how hard it felt, and its graphs. -->
+  <header class="set-detail">
+    <h1 class="page-title">{{ lifts[lift] }}{% if load %}, {{ load }}{% endif %}</h1>
+    <p class="set-detail-meta">
+      <span>{{ when }}</span>
+      {% if set.reported_rpe is not none %}
+        <span class="set-rpe">RPE {{ "%g" | format(set.reported_rpe) }}</span>
+      {% else %}
+        <span class="set-rpe is-unrated">Not rated</span>
+      {% endif %}
+    </p>
+  </header>
+
+  <div class="results" id="results">
+    {% include "_set_graphs.html" %}
+  </div>
+
+  <script type="application/json" id="set-analysis">{{ set.analysis | tojson }}</script>
+{% endblock %}

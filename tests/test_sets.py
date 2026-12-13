@@ -149,6 +149,33 @@ def test_past_lifts_lists_sets_by_day_newest_first(client, tmp_path):
     assert page.count("Not rated") == 2
 
 
+def test_each_past_set_opens_its_own_page_with_graphs(client, tmp_path):
+    name = "2026-12-12_14-26-30.csv"
+    save_set(tmp_path, "squat", name, weight_kg=140.0, reps=3)
+    client.patch(f"/api/sets/squat/{name}", json={"reported_rpe": 8.5})
+
+    history = client.get("/history/squat").get_data(as_text=True)
+    assert f'href="/history/squat/{name}"' in history
+
+    page = client.get(f"/history/squat/{name}")
+    assert page.status_code == 200
+    html = page.get_data(as_text=True)
+    assert "140 kg × 3" in html and "14:26" in html and "RPE 8.5" in html
+    assert 'id="speed-card"' in html and 'id="set-analysis"' in html
+    assert 'href="/history/squat"' in html   # back to the list
+
+
+def test_missing_or_discarded_sets_have_no_page(client, tmp_path):
+    name = "2026-12-12_14-26-30.csv"
+    save_set(tmp_path, "squat", name)
+    client.post(f"/api/sets/squat/{name}/discard")
+
+    assert client.get(f"/history/squat/{name}").status_code == 404        # discarded
+    assert client.get("/history/squat/2026-12-12_09-00-00.csv").status_code == 404
+    assert client.get(f"/history/curls/{name}").status_code == 404        # unknown lift
+    assert client.get("/history/squat/notes.txt").status_code == 404      # bad name
+
+
 def test_unrated_returns_todays_latest_set_until_it_is_rated(client, tmp_path):
     from datetime import date, timedelta
 
