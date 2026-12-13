@@ -129,8 +129,24 @@ def test_home_shows_each_lifts_last_set(client, tmp_path):
 
 def test_past_lifts_has_an_empty_state(client, tmp_path):
     assert "No squat sets yet" in client.get("/history/squat").get_data(as_text=True)
-    save_set(tmp_path, "squat", "2026-12-12_10-00-00.csv")
-    assert "1 squat set saved" in client.get("/history/squat").get_data(as_text=True)
+
+
+def test_past_lifts_lists_sets_by_day_newest_first(client, tmp_path):
+    from datetime import date, timedelta
+
+    today = date.today()
+    older = today - timedelta(days=3)
+    save_set(tmp_path, "squat", f"{older:%Y-%m-%d}_18-00-00.csv", weight_kg=120.0, reps=5)
+    save_set(tmp_path, "squat", f"{today:%Y-%m-%d}_09-15-00.csv", weight_kg=140.0, reps=3)
+    rated = save_set(tmp_path, "squat", f"{today:%Y-%m-%d}_09-20-00.csv", weight_kg=142.5, reps=2)
+    client.patch(f"/api/sets/squat/{rated.name}", json={"reported_rpe": 9.5})
+
+    page = client.get("/history/squat").get_data(as_text=True)
+    assert "No squat sets yet" not in page
+    assert page.index("Today") < page.index(f"{older:%a} {older.day} {older:%b}")
+    assert page.index("142.5 kg × 2") < page.index("140 kg × 3") < page.index("120 kg × 5")
+    assert "RPE 9.5" in page and "09:20" in page
+    assert page.count("Not rated") == 2
 
 
 def test_unrated_returns_todays_latest_set_until_it_is_rated(client, tmp_path):

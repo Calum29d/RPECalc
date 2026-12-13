@@ -22,14 +22,34 @@
     {% endfor %}
   </nav>
 
-  <div class="empty-state">
-    {% if set_count == 0 %}
+  {% if days %}
+    {% for day in days %}
+      <section class="set-day" aria-labelledby="day-{{ loop.index }}">
+        <h2 id="day-{{ loop.index }}">{{ day.heading }}</h2>
+        <ul class="set-list">
+          {% for set in day.sets %}
+            <li class="set-row">
+              {% if set.load %}
+                <span class="set-load">{{ set.load }}</span>
+              {% else %}
+                <span class="set-load is-missing">No weight or reps</span>
+              {% endif %}
+              <span class="set-time">{{ set.time }}</span>
+              {% if set.rpe is not none %}
+                <span class="set-rpe">RPE {{ "%g" | format(set.rpe) }}</span>
+              {% else %}
+                <span class="set-rpe is-unrated">Not rated</span>
+              {% endif %}
+            </li>
+          {% endfor %}
+        </ul>
+      </section>
+    {% endfor %}
+  {% else %}
+    <div class="empty-state">
       <h2>No {{ lifts[lift] | lower }} sets yet</h2>
       <p>Sets you record on the {{ lifts[lift] }} page will show up here.</p>
       <a class="button button-outline" href="{{ url_for('lift', lift=lift) }}">Record a {{ lifts[lift] | lower }} set</a>
-    {% else %}
-      <h2>{{ set_count }} {{ lifts[lift] | lower }} {{ "set" if set_count == 1 else "sets" }} saved</h2>
-      <p>They're stored on the Pi. This page doesn't list them yet.</p>
-    {% endif %}
-  </div>
+    </div>
+  {% endif %}
 {% endblock %}

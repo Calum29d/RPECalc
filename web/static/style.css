@@ -674,6 +674,44 @@ a, button { touch-action: manipulation; }
   flex-direction: column;
 }
 
+/* --- Past lifts: the list of sets ------------------------------------------ */
+
+.set-day { margin-top: 1.5rem; }
+.set-day h2 {
+  margin: 0 0 0.5rem;
+  color: var(--muted);
+  font-size: 0.9375rem;
+  font-weight: 500;
+}
+
+.set-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-panel);
+  background: var(--panel);
+}
+
+/* Load on the left, then the time; your RPE on the right. */
+.set-row {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  grid-template-areas: "load rpe" "time rpe";
+  align-items: center;
+  column-gap: 1rem;
+  padding: 0.8rem 1rem;
+  font-variant-numeric: tabular-nums;
+}
+.set-row + .set-row { border-top: 1px solid var(--line); }
+
+.set-load { grid-area: load; font-size: 1.0625rem; font-weight: 600; }
+.set-load.is-missing { color: var(--muted); font-weight: 400; }
+.set-time { grid-area: time; color: var(--muted); font-size: 0.875rem; }
+/* Your own rating is important information: Cool Steel. */
+.set-rpe { grid-area: rpe; color: var(--accent); font-weight: 600; }
+.set-rpe.is-unrated { color: var(--muted); font-weight: 400; }
+
 /* --- Empty states ---------------------------------------------------------- */
 
 .empty-state {

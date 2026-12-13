@@ -230,7 +230,7 @@ def index():
 
 @app.route("/lift/<lift>")
 def lift(lift):
-    """Record a set: weight and reps, Start/Stop, then rate it and see its graphs."""
+    """Record a set: weight and reps, Start/Stop, then rate it."""
     if lift not in LIFTS:
         abort(404)
     return render_template("lift.html", lift=lift)
@@ -241,12 +241,46 @@ def history_default():
     return redirect(url_for("history", lift="squat"))
 
 
+def day_heading(day: date) -> str:
+    """"Today", "Yesterday", or "Sat 12 Dec": a heading for a day's sets."""
+    days_ago = (date.today() - day).days
+    if days_ago == 0:
+        return "Today"
+    if days_ago == 1:
+        return "Yesterday"
+    return f"{day.strftime('%a')} {day.day} {day.strftime('%b')}"
+
+
+def past_sets(lift: str) -> list[dict]:
+    """A lift's saved sets grouped by day, newest day and newest set first.
+
+    Each day is {"heading": "Today", "sets": [...]}, and each set is
+    {"time": "14:26", "load": "100 kg × 5" or None, "rpe": 8.5 or None}.
+    """
+    days: list[dict] = []
+    for path in reversed(list_sets(SETS_DIR, lift)):
+        started = datetime.strptime(SET_NAME.match(path.name).group(1), "%Y-%m-%d_%H-%M-%S")
+        details = read_set_details(path)
+        load = None
+        if details["weight_kg"] is not None and details["reps"] is not None:
+            load = f"{format_kg(details['weight_kg'])} × {details['reps']}"
+        heading = day_heading(started.date())
+        if not days or days[-1]["heading"] != heading:
+            days.append({"heading": heading, "sets": []})
+        days[-1]["sets"].append({
+            "time": started.strftime("%H:%M"),
+            "load": load,
+            "rpe": details["reported_rpe"],
+        })
+    return days
+
+
 @app.route("/history/<lift>")
 def history(lift):
-    """Past sets for one lift. Only says how many there are, for now."""
+    """Past sets for one lift, newest first."""
     if lift not in LIFTS:
         abort(404)
-    return render_template("history.html", lift=lift, set_count=len(list_sets(SETS_DIR, lift)))
+    return render_template("history.html", lift=lift, days=past_sets(lift))
 
 
 @app.route("/api/battery")
