@@ -3,6 +3,7 @@
 {% block title %}{{ lifts[lift] }} – RPECalc{% endblock %}
 
 {% block scripts %}
+  <script src="{{ url_for('static', filename='charts.js') }}" defer></script>
   <script src="{{ url_for('static', filename='lift.js') }}" defer></script>
 {% endblock %}
 
@@ -57,8 +58,8 @@
       <p class="recorder-hint" id="rec-hint">Tap Start recording, then film the set in your camera app. Hold − or + to change the numbers faster.</p>
     </div>
 
-    <!-- After a set: how hard it felt. Graphs of bar speed and estimated RPE
-         come back here once the real analysis exists. -->
+    <!-- After a set: how hard it felt, then the bar speed graphs (drawn by
+         charts.js from the set's analysis). -->
     <div class="results" id="results" hidden>
       <section class="card rating" aria-labelledby="rating-title">
         <h2 id="rating-title">How hard was that?</h2>
@@ -70,6 +71,21 @@
         </div>
         <p class="rating-compare" id="rating-compare" aria-live="polite"></p>
       </section>
+
+      <!-- Why there are no graphs, or caveats about them (from the analysis). -->
+      <div class="analysis-note" id="analysis-note" role="status" hidden></div>
+
+      <article class="card" id="speed-card" aria-labelledby="speed-title" hidden>
+        <h2 id="speed-title">Bar speed per rep</h2>
+        <p class="card-sub" id="speed-sub"></p>
+        <div class="chart" id="speed-chart"></div>
+      </article>
+
+      <article class="card" id="trace-card" aria-labelledby="trace-title" hidden>
+        <h2 id="trace-title">Bar velocity</h2>
+        <p class="card-sub">Up is above the line. Seconds along the bottom, each rep's lift shaded.</p>
+        <div class="chart" id="trace-chart"></div>
+      </article>
     </div>
 
     <p class="recorder-error" id="rec-error" role="alert" hidden></p>

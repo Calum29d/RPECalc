@@ -168,13 +168,34 @@ def test_unrated_returns_todays_latest_set_until_it_is_rated(client, tmp_path):
     assert client.get("/api/sets/curls/unrated").status_code == 404
 
 
-def test_preliminary_build_has_no_demo_mode_or_made_up_analysis(client, tmp_path):
+def test_preliminary_build_has_no_demo_mode_or_example_data(client, tmp_path):
     import sys
 
     app_module = sys.modules["rpecalc_web_app"]
     assert not hasattr(app_module, "DEMO")
     assert "demo" not in client.get("/api/status").get_json()
 
+    # A set saved with the sensor sitting still: the analysis is real, so it finds no reps
+    # rather than making some up.
     save_set(tmp_path, "squat", "2026-12-12_10-00-00.csv")
     edited = client.patch("/api/sets/squat/2026-12-12_10-00-00.csv", json={"reps": 4}).get_json()
-    assert "analysis" not in edited
+    assert "example" not in edited["analysis"]
+    assert edited["analysis"]["reps"] == []
+
+
+def test_a_set_that_cant_be_analysed_can_still_be_rated(client, tmp_path, monkeypatch):
+    import sys
+
+    app_module = sys.modules["rpecalc_web_app"]
+
+    def broken(_recording):
+        raise RuntimeError("boom")
+
+    monkeypatch.setattr(app_module, "analyse_velocity", broken)
+    save_set(tmp_path, "squat", "2026-12-12_10-00-00.csv")
+
+    rated = client.patch("/api/sets/squat/2026-12-12_10-00-00.csv", json={"reported_rpe": 8})
+
+    assert rated.status_code == 200
+    assert rated.get_json()["reported_rpe"] == 8.0
+    assert "Couldn't work out bar speed" in rated.get_json()["analysis"]["error"]

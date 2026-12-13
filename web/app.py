@@ -10,6 +10,7 @@ JSON API (called by static/app.js and, later, the recording pages):
     /api/shutdown      POST: power the Pi off safely
     /api/sets/start    POST {"lift", "weight_kg", "reps"}: start tracking a set
     /api/sets/stop     POST: stop, save to data/sets/<lift>/, return the set
+                       with its bar speed per rep ("analysis", see rpecalc/velocity.py)
     /api/sets/status   is a set being tracked, or how did the last one end
     /api/sets/<lift>/unrated          today's latest set, if not rated yet
     /api/sets/<lift>/<file>           PATCH: correct weight/reps, add your RPE
@@ -40,11 +41,12 @@ PROJECT_DIR = Path(__file__).resolve().parents[1]
 # Let this script import the rpecalc package from src/ without installing it.
 sys.path.insert(0, str(PROJECT_DIR / "src"))
 
-from rpecalc.recording import MAX_REPS, MAX_WEIGHT_KG, read_set_details  # noqa: E402
+from rpecalc.recording import MAX_REPS, MAX_WEIGHT_KG, load_recording, read_set_details  # noqa: E402
 from rpecalc.sets import (  # noqa: E402
     SET_NAME, SetNotFound, discard_set, latest_set, list_sets, restore_set, set_path, update_set,
 )
 from rpecalc.tracker import Tracker, TrackerBusy, TrackerIdle  # noqa: E402
+from rpecalc.velocity import analyse_velocity  # noqa: E402
 
 # Saved sets go in data/sets/<lift>/. data/ is git-ignored: it's personal data.
 SETS_DIR = PROJECT_DIR / "data" / "sets"
@@ -405,8 +407,33 @@ def start_set():
     return jsonify(get_tracker().status())
 
 
+# Analysing a set takes a moment on a Pi Zero, and the page asks for the same
+# set again every time it's rated or edited. Keyed on the file's modified time,
+# so a correction to the reps (which rewrites the file) is analysed afresh.
+_analysis_cache: dict[tuple[str, int], dict] = {}
+ANALYSIS_CACHE_SIZE = 8
+
+
+def analyse_saved_set(path: Path) -> dict:
+    """Bar speed for each rep of a saved set, as JSON (see rpecalc.velocity).
+
+    Never raises: a set that can't be analysed still has to be ratable, so a
+    failure comes back as {"error": ...} for the page to show.
+    """
+    try:
+        key = (str(path), path.stat().st_mtime_ns)
+        if key not in _analysis_cache:
+            if len(_analysis_cache) >= ANALYSIS_CACHE_SIZE:
+                _analysis_cache.clear()
+            _analysis_cache[key] = analyse_velocity(load_recording(path)).to_dict()
+        return _analysis_cache[key]
+    except Exception as err:  # noqa: BLE001 - see docstring
+        app.logger.exception("Couldn't analyse %s", path)
+        return {"error": f"Couldn't work out bar speed for this set ({type(err).__name__})."}
+
+
 def describe_set(result) -> dict:
-    """A finished set as JSON.
+    """A finished set as JSON, with its bar speed analysis when it was saved.
 
     Details come from the saved file, so corrections made after the set show up.
     """
@@ -416,6 +443,7 @@ def describe_set(result) -> dict:
         data.update(
             weight_kg=details["weight_kg"], reps=details["reps"],
             reported_rpe=details["reported_rpe"],
+            analysis=analyse_saved_set(result.path),
         )
     return data
 
@@ -442,6 +470,7 @@ def describe_saved(lift: str, name: str) -> dict:
         "weight_kg": details["weight_kg"],
         "reps": details["reps"],
         "reported_rpe": details["reported_rpe"],
+        "analysis": analyse_saved_set(path),
     }
 
 

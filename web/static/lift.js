@@ -1,6 +1,6 @@
 // The recorder on a lift page: enter weight and reps, Start recording / Stop,
-// a running timer, then the saved set: rate how hard it felt, correct its
-// weight and reps, or discard it. The Pi does the actual
+// a running timer, then the saved set: rate how hard it felt, see its bar
+// speed graphs, correct its weight and reps, or discard it. The Pi does the actual
 // tracking (see /api/sets/*); this page only starts it, stops it and shows results.
 
 const recorder = document.getElementById("recorder");
@@ -254,6 +254,7 @@ function showFinished(set, status = "Set saved") {
   renderRating(set);
   el.start.textContent = "Record another set";
   showError(null);
+  Charts.renderResults(set.analysis);
 }
 
 // Correcting a saved set: show the weight and reps again, filled in.
