@@ -6,14 +6,17 @@
 <div class="analysis-note" id="analysis-note" role="status" hidden></div>
 <button type="button" class="link-button fix-reps" id="fix-reps" hidden></button>
 
-<article class="card" id="speed-card" aria-labelledby="speed-title" hidden>
+<!-- The rep ladder: a row per rep, its bar speed written out and drawn. -->
+<section class="section" id="speed-card" aria-labelledby="speed-title" hidden>
   <h2 id="speed-title">Bar speed per rep</h2>
-  <p class="card-sub" id="speed-sub"></p>
-  <div class="chart" id="speed-chart"></div>
-</article>
+  <p class="section-sub">Metres per second, while the bar goes up.</p>
+  <p class="ladder-summary" id="speed-summary"></p>
+  <div id="speed-chart"></div>
+</section>
 
-<article class="card" id="trace-card" aria-labelledby="trace-title" hidden>
+<section class="section" id="trace-card" aria-labelledby="trace-title" hidden>
   <h2 id="trace-title">Bar velocity</h2>
-  <p class="card-sub">Up is above the line. Seconds along the bottom, each rep's lift shaded.</p>
+  <p class="section-sub">Up is above the line. Seconds along the bottom, each rep's lift shaded.</p>
   <div class="chart" id="trace-chart"></div>
-</article>
+  <p class="caveat">Bar speed is worked out from the sensor on the bar and hasn't been checked against a real barbell yet.</p>
+</section>

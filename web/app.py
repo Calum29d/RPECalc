@@ -209,19 +209,27 @@ def format_kg(kg: float) -> str:
     return f"{kg:g} kg"
 
 
-def last_set_summary(lift: str) -> str | None:
-    """e.g. "Last set 100 kg × 5, today" for the lift's most recent set."""
+def last_set_summary(lift: str) -> dict:
+    """The lift's most recent set, for its button on the home page.
+
+    {"load": "100 kg × 5" or None, "when": "today" or "", "rpe": 8.5 or None,
+    "speeds": [0.52, 0.49, ...]}, or None when there are no sets yet.
+    """
     path = latest_set(SETS_DIR, lift)
     if path is None:
-        return "No sets yet"
+        return None
     details = read_set_details(path)
     day = set_day(path)
-    when = day_label(day) if day is not None else ""
+    load = None
+    # Older sets were saved before weight and reps were asked for.
     if details["weight_kg"] is not None and details["reps"] is not None:
         load = f"{format_kg(details['weight_kg'])} × {details['reps']}"
-        return f"Last set {load}, {when}" if when else f"Last set {load}"
-    # Older sets saved before weight and reps were asked for.
-    return f"Last set recorded {when}" if when else "Sets recorded"
+    return {
+        "load": load,
+        "when": day_label(day) if day is not None else "",
+        "rpe": details["reported_rpe"],
+        "speeds": rep_speeds(path),
+    }
 
 
 @app.route("/")
@@ -236,7 +244,7 @@ def lift(lift):
     """Record a set: weight and reps, Start/Stop, then rate it."""
     if lift not in LIFTS:
         abort(404)
-    return render_template("lift.html", lift=lift)
+    return render_template("lift.html", lift=lift, last_set=last_set_summary(lift))
 
 
 @app.route("/history")
@@ -258,10 +266,12 @@ def past_sets(lift: str) -> list[dict]:
     """A lift's saved sets grouped by day, newest day and newest set first.
 
     Each day is {"heading": "Today", "sets": [...]}, and each set is
-    {"time": "14:26", "load": "100 kg × 5" or None, "rpe": 8.5 or None}.
+    {"time": "14:26", "load": "100 kg × 5" or None, "rpe": 8.5 or None,
+    "speeds": [0.52, 0.49, ...]}. Only the newest sets get their speeds (see
+    HISTORY_SPEEDS), so a long history doesn't keep a Pi Zero busy.
     """
     days: list[dict] = []
-    for path in reversed(list_sets(SETS_DIR, lift)):
+    for index, path in enumerate(reversed(list_sets(SETS_DIR, lift))):
         started = datetime.strptime(SET_NAME.match(path.name).group(1), "%Y-%m-%d_%H-%M-%S")
         details = read_set_details(path)
         load = None
@@ -275,6 +285,7 @@ def past_sets(lift: str) -> list[dict]:
             "time": started.strftime("%H:%M"),
             "load": load,
             "rpe": details["reported_rpe"],
+            "speeds": rep_speeds(path) if index < HISTORY_SPEEDS else [],
         })
     return days
 
@@ -301,7 +312,10 @@ def set_detail(lift, name):
     load = None
     if details["weight_kg"] is not None and details["reps"] is not None:
         load = f"{format_kg(details['weight_kg'])} × {details['reps']}"
-    when = f"{day_heading(started.date())}, {started:%H:%M}"
+    day = day_heading(started.date())
+    if day in ("Today", "Yesterday"):
+        day = day.lower()   # it follows the lift's name: "Squat, today at 14:26"
+    when = f"{day} at {started:%H:%M}"
     return render_template("set.html", lift=lift, set=details, load=load, when=when)
 
 
@@ -450,6 +464,24 @@ def analyse_saved_set(path: Path) -> dict:
     except Exception as err:  # noqa: BLE001 - see docstring
         app.logger.exception("Couldn't analyse %s", path)
         return {"error": f"Couldn't work out bar speed for this set ({type(err).__name__})."}
+
+
+# Bar speed per rep for the small rep ladders on the home page and in Past
+# lifts. Just a few numbers per set, so every set's are kept until it changes.
+_speeds_cache: dict[tuple[str, int], list[float]] = {}
+HISTORY_SPEEDS = 40   # Past lifts works out speeds for this many of the newest sets
+
+
+def rep_speeds(path: Path) -> list[float]:
+    """Each rep's bar speed (m/s) for a saved set; [] if it can't be worked out."""
+    try:
+        key = (str(path), path.stat().st_mtime_ns)
+    except OSError:
+        return []
+    if key not in _speeds_cache:
+        analysis = analyse_saved_set(path)
+        _speeds_cache[key] = [rep["mean_m_s"] for rep in analysis.get("reps", [])]
+    return _speeds_cache[key]
 
 
 def describe_set(result) -> dict:

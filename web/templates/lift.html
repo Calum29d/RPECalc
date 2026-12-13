@@ -17,21 +17,31 @@
 {% block main_class %}lift-page{% endblock %}
 
 {% block content %}
-  <h1 class="lift-title">{{ lifts[lift] }}</h1>
+  <header class="lift-head">
+    <h1 class="lift-title">{{ lifts[lift] }}</h1>
+    {# The set to beat (or repeat). lift.js updates it after each new set. #}
+    <p class="lift-sub" id="last-set">
+      {%- if last_set and last_set.load -%}
+        Last set {{ last_set.load }}, {% if last_set.rpe is not none %}RPE {{ "%g" | format(last_set.rpe) }}{% else %}not rated{% endif %}
+      {%- endif -%}
+    </p>
+  </header>
 
   <!-- The recorder. lift.js switches data-state between
        idle -> starting -> tracking -> saved, and fills in the text.
        data-editing="true" on a saved set shows the weight and reps again. -->
   <section class="recorder" id="recorder" data-lift="{{ lift }}" data-lift-name="{{ lifts[lift] }}" data-state="idle">
 
-    <!-- Recording and after: status, the timer, and a summary of the set. -->
+    <!-- Recording and after: status, the timer, what's on the bar, and a
+         line about the set. After a set the load is the heading, with Edit. -->
     <div class="recorder-display" id="rec-display">
       <p class="recorder-status"><span class="recording-dot" aria-hidden="true"></span><span id="rec-status"></span></p>
       <p class="recorder-time" id="rec-time" role="timer">0:00</p>
-      <p class="recorder-summary">
-        <span id="rec-summary"></span>
+      <div class="recorder-load-row">
+        <p class="recorder-load" id="rec-load"></p>
         <button type="button" class="link-button" id="rec-edit" hidden>Edit</button>
-      </p>
+      </div>
+      <p class="recorder-summary" id="rec-summary"></p>
     </div>
 
     <!-- What's being lifted. The centre of the page before a set, because
@@ -61,12 +71,14 @@
     <!-- After a set: how hard it felt, then the bar speed graphs (drawn by
          charts.js from the set's analysis). -->
     <div class="results" id="results" hidden>
-      <section class="card rating" aria-labelledby="rating-title">
+      <section class="section rating" aria-labelledby="rating-title">
         <h2 id="rating-title">How hard was that?</h2>
-        <p class="card-sub" id="rating-sub">Tap your RPE. Tap it again to clear it.</p>
-        <div class="rating-scale" role="group" aria-labelledby="rating-title" id="rating-scale">
+        <p class="section-sub" id="rating-sub">Tap your RPE. Tap it again to clear it.</p>
+        {# A ruler from 6 to 10: whole numbers get a tall tick and a bigger
+           figure, half points a short one. #}
+        <div class="ruler" role="group" aria-labelledby="rating-title" id="rating-scale">
           {% for value in ["6", "6.5", "7", "7.5", "8", "8.5", "9", "9.5", "10"] %}
-            <button type="button" class="rating-option" data-rpe="{{ value }}" aria-pressed="false">{{ value }}</button>
+            <button type="button" class="rating-option{% if '.' not in value %} is-whole{% endif %}" data-rpe="{{ value }}" aria-pressed="false">{{ value }}</button>
           {% endfor %}
         </div>
         <p class="rating-compare" id="rating-compare" aria-live="polite"></p>

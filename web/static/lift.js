@@ -11,7 +11,9 @@ const $ = (id) => document.getElementById(id);
 const el = {
   status: $("rec-status"),
   time: $("rec-time"),
+  load: $("rec-load"),
   summary: $("rec-summary"),
+  lastSet: $("last-set"),
   edit: $("rec-edit"),
   hint: $("rec-hint"),
   error: $("rec-error"),
@@ -198,12 +200,14 @@ function showTracking(status) {
   setState("tracking");
   if (status.lift === LIFT) {
     el.status.textContent = "Recording";
+    el.load.textContent = describeLoad(status);
     el.summary.textContent =
-      `${describeLoad(status)}. Film the set, then come back and tap Stop. ` +
+      "Film the set in your camera app, then come back and tap Stop. " +
       "If you forget, it stops on its own after 5 minutes.";
   } else {
     // A set for another lift is running (started from another page or phone).
     el.status.textContent = `Recording a ${status.lift} set`;
+    el.load.textContent = describeLoad(status);
     el.summary.textContent = `Stop it before recording ${LIFT_NAME.toLowerCase()}.`;
   }
   startTimer(status.elapsed_s);
@@ -222,12 +226,30 @@ function renderSummary(set) {
     "time limit": "Stopped automatically after 5 minutes.",
     "sensor error": "Stopped early because the sensor stopped answering.",
   }[set.stopped_by];
-  const load = describeLoad(set);
-  const duration = set.duration_s != null ? ` in ${formatDuration(set.duration_s)}` : "";
+  el.load.textContent = describeLoad(set) || "No weight or reps";
+  const timing = [
+    set.duration_s != null && `Took ${formatDuration(set.duration_s)}`,
+    started && `started ${started}`,
+  ].filter(Boolean).join(", ");
   el.summary.textContent = [
-    load && `${load}${duration}${started ? `, started ${started}` : ""}.`,
+    timing && `${timing.charAt(0).toUpperCase()}${timing.slice(1)}.`,
     why,
   ].filter(Boolean).join(" ");
+}
+
+// The "Last set" line under the lift's name, kept up to date for the next set.
+// lastSetBefore is what it said before the set on screen, for a discard.
+let lastSetFile = null;
+let lastSetBefore = el.lastSet ? el.lastSet.textContent : "";
+function renderLastSet(set) {
+  const load = describeLoad(set);
+  if (!el.lastSet || !load) return;
+  if (set.file !== lastSetFile) {
+    lastSetBefore = el.lastSet.textContent;
+    lastSetFile = set.file;
+  }
+  const rpe = set.reported_rpe != null ? `RPE ${formatRpe(set.reported_rpe)}` : "not rated";
+  el.lastSet.textContent = `Last set ${load}, ${rpe}`;
 }
 
 function renderRating(set) {
@@ -253,6 +275,7 @@ function showFinished(set, status = "Set saved") {
   el.status.textContent = status;
   renderSummary(set);
   renderRating(set);
+  renderLastSet(set);
   el.start.textContent = "Record another set";
   showError(null);
   Charts.renderResults(set.analysis);
@@ -422,6 +445,8 @@ el.discard.addEventListener("click", async () => {
       return;
     }
     discardedSet = set;
+    if (el.lastSet) el.lastSet.textContent = lastSetBefore;
+    lastSetFile = null;
     showIdle();
     el.undoBar.hidden = false;
     el.undo.focus();

@@ -1,19 +1,18 @@
-// The two graphs shown after a set, drawn as plain SVG (no chart library, so
-// it all works offline from the Pi).
+// The two graphs shown after a set, with no chart library, so it all works
+// offline from the Pi.
 //
-//   Bar speed per rep  - a column per rep (velocity loss reads at a glance)
+//   Bar speed per rep  - the rep ladder: a row per rep, its speed written out
+//                        and drawn as a bar, under how much it slowed overall
 //   Bar velocity       - speed over the whole set, with each rep's lift shaded
 //
-// Both are a single series in Cool Steel, so neither needs a legend. Tap (or
-// hover, or focus with the keyboard) to read any value; "Show values" opens a
-// table with every number, so nothing is only available by tapping.
+// Both are a single series in Cool Steel, so neither needs a legend. The
+// ladder writes out every value; on the velocity graph, tap (or hover, or
+// focus with the keyboard) to read any point, and "Show values" opens a table.
 
 const Charts = (() => {
   const SVG_NS = "http://www.w3.org/2000/svg";
   const HEIGHT = 176;
   const MARGIN = { top: 22, right: 14, bottom: 26, left: 34 };
-  const MAX_BAR_WIDTH = 24;   // thin columns: never fill the slot
-  const CORNER = 4;           // rounded data end, square at the baseline
 
   function svgEl(tag, attrs = {}, parent = null) {
     const node = document.createElementNS(SVG_NS, tag);
@@ -110,57 +109,65 @@ const Charts = (() => {
     container.appendChild(details);
   }
 
-  // --- Bar speed: a column per rep ------------------------------------------
+  // --- Bar speed: the rep ladder --------------------------------------------
 
-  function columnChart(container, values) {
-    const n = values.length;
-    const top = Math.max(...values) * 1.15;
-    const yStep = top > 0.6 ? 0.2 : 0.1;
-    const yHi = Math.max(yStep, Math.ceil(top / yStep) * yStep);
-    const band = (plot) => (plot.x1 - plot.x0) / n;
-    const xCenter = (i, plot) => plot.x0 + band(plot) * (i + 0.5);
+  function el(tag, className, content) {
+    const node = document.createElement(tag);
+    if (className) node.className = className;
+    if (content != null) node.textContent = content;   // textContent, never innerHTML
+    return node;
+  }
 
-    const { svg, plot, y, width } = frame(container, {
-      yLo: 0, yHi, yStep, yFormat: (v) => v.toFixed(1), n, xCenter,
-    });
-    const barWidth = Math.min(MAX_BAR_WIDTH, band(plot) * 0.6);
-    const tip = tooltip(container);
-    const bars = [];
+  // The big figure above the ladder: how much slower the last rep was.
+  function ladderSummary(target, loss, n) {
+    if (n < 2 || loss == null) {
+      target.replaceChildren();
+      return;
+    }
+    const figure = loss > 0 ? `−${loss}%` : loss < 0 ? `+${-loss}%` : "0%";
+    const what = loss > 0 ? `slower by rep ${n} than rep 1`
+      : loss < 0 ? `faster by rep ${n} than rep 1`
+      : `no slower by rep ${n} than rep 1`;
+    target.replaceChildren(el("span", "ladder-loss", figure), el("span", "ladder-what", what));
+  }
 
+  function ladder(container, values) {
+    // Scale: 0 to a round number above the fastest rep, marked every step.
+    const fastest = Math.max(...values);
+    const step = fastest > 0.6 ? 0.2 : 0.1;
+    const top = Math.max(step * 2, Math.ceil((fastest * 1.05) / step) * step);
+    const marks = ticks(0, top - step, step);
+
+    const list = el("ol", "ladder");
     values.forEach((v, i) => {
-      const cx = xCenter(i, plot);
-      const x = cx - barWidth / 2;
-      const yTop = y(v);
-      const r = Math.min(CORNER, (plot.y0 - yTop) / 2, barWidth / 2);
-      const d = `M${x},${plot.y0} V${yTop + r} Q${x},${yTop} ${x + r},${yTop} `
-        + `H${x + barWidth - r} Q${x + barWidth},${yTop} ${x + barWidth},${yTop + r} V${plot.y0} Z`;
-      bars.push(svgEl("path", { d, class: "c-bar" }, svg));
-
-      // Label only the first and last reps: the start and end of the fade.
-      if (i === 0 || i === n - 1) text(svg, cx, yTop - 6, v.toFixed(2), "c-value");
+      const row = el("li");
+      row.setAttribute("aria-label", `Rep ${i + 1}: ${v.toFixed(2)} metres per second`);
+      const track = el("span", "ladder-track");
+      track.style.setProperty("--ladder-step", `${(step / top) * 100}%`);
+      track.setAttribute("aria-hidden", "true");
+      const fill = el("span", "ladder-fill");
+      fill.style.width = `${Math.max(0, v / top) * 100}%`;
+      fill.style.setProperty("--i", i);
+      track.append(fill);
+      const rep = el("span", "ladder-rep", String(i + 1));
+      const speed = el("span", "ladder-speed", v.toFixed(2));
+      rep.setAttribute("aria-hidden", "true");
+      speed.setAttribute("aria-hidden", "true");
+      row.append(rep, track, speed);
+      list.append(row);
     });
 
-    // Hit areas: the whole column slot, bigger than the bar, focusable.
-    values.forEach((v, i) => {
-      const hit = svgEl("rect", {
-        x: plot.x0 + band(plot) * i, y: plot.y1, width: band(plot), height: plot.y0 - plot.y1,
-        class: "c-hit", tabindex: 0,
-        "aria-label": `Rep ${i + 1}: ${v.toFixed(2)} metres per second`,
-      }, svg);
-      const show = () => {
-        bars.forEach((b, j) => b.classList.toggle("is-active", j === i));
-        tip.show(xCenter(i, plot), y(v) - 8, `${v.toFixed(2)} m/s`, `Rep ${i + 1}`, width);
-      };
-      const hide = () => { bars[i].classList.remove("is-active"); tip.hide(); };
-      hit.addEventListener("pointerenter", show);
-      hit.addEventListener("pointerdown", show);
-      hit.addEventListener("focus", show);
-      hit.addEventListener("pointerleave", hide);
-      hit.addEventListener("blur", hide);
-    });
-    svg.removeAttribute("aria-hidden");   // the hit areas carry the values
+    const scale = el("div", "ladder-scale");
+    scale.setAttribute("aria-hidden", "true");
+    const tickRow = el("span", "ladder-ticks");
+    for (const m of marks) {
+      const label = el("span", null, m === 0 ? "0" : m.toFixed(1));
+      label.style.left = `${(m / top) * 100}%`;
+      tickRow.append(label);
+    }
+    scale.append(el("span"), tickRow, el("span"));
 
-    tableView(container, ["Rep", "Speed (m/s)"], values.map((v, i) => [i + 1, v.toFixed(2)]));
+    container.replaceChildren(list, scale);
   }
 
 
@@ -283,11 +290,8 @@ const Charts = (() => {
     if (reps.length === 0) return;
 
     const speeds = reps.map((r) => r.mean_m_s);
-    const loss = analysis.velocity_loss_pct;
-    byId("speed-sub").textContent = reps.length > 1 && loss != null
-      ? `Average lifting speed in m/s. ${loss > 0 ? `It dropped ${loss}%` : "It didn't drop"} between rep 1 and rep ${reps.length}.`
-      : "Average lifting speed in m/s.";
-    columnChart(byId("speed-chart"), speeds);
+    ladderSummary(byId("speed-summary"), analysis.velocity_loss_pct, reps.length);
+    ladder(byId("speed-chart"), speeds);
     traceChart(byId("trace-chart"), analysis.trace, reps);
   }
 

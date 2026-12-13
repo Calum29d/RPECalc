@@ -1,0 +1,16 @@
+{# A set's rep ladder in miniature: one line per rep, its length that rep's
+   bar speed (the fastest rep is full width). No numbers: it only shows the
+   shape of the set, so it's hidden from screen readers. Draws nothing when
+   the set has no reps to show. #}
+{% macro mini_ladder(speeds) -%}
+  {%- set top = speeds | max if speeds else 0 -%}
+  {%- if top > 0 -%}
+    {%- set row = 24 / (speeds | length) -%}
+    {%- set thick = [3, row * 0.6] | min -%}
+    <svg class="mini-ladder" viewBox="0 0 48 24" preserveAspectRatio="none" aria-hidden="true">
+      {%- for v in speeds %}
+      <rect x="0" y="{{ '%.2f' | format(row * loop.index0 + (row - thick) / 2) }}" width="{{ '%.2f' | format(48 * v / top) }}" height="{{ '%.2f' | format(thick) }}"/>
+      {%- endfor %}
+    </svg>
+  {%- endif -%}
+{%- endmacro %}

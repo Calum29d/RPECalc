@@ -3,8 +3,16 @@
 
    Mood: formal and calm, like an instrument panel at night. The palette is
    the user's own four colours. Cool Steel is reserved for information that
-   matters (and, later, the data in graphs), so it always stands out. The
-   three lifts look identical on purpose. */
+   matters and for the data in graphs, so it always stands out. The three
+   lifts look identical on purpose.
+
+   Two rules hold it together:
+   - A panel means "you can press this". Lift buttons, steppers, the RPE ruler
+     and the Past lifts rows sit on panels. Results you only read sit straight
+     on the background, split by hairlines.
+   - Numbers do the talking: one type scale, tabular figures everywhere. The
+     rep ladder (bar speed per rep, written out and drawn) is the one bold
+     element, and it shows up in miniature on the lift buttons and Past lifts. */
 
 /* IBM Plex Sans, served from the Pi itself (static/fonts/) because there's
    no internet in the gym. Until the files are there, the phone's own font
@@ -43,6 +51,7 @@
   --panel-press: #2F3937;        /* a panel while it's being pressed */
   --line: var(--blue-slate);     /* borders and dividers */
   --grid: #36403E;               /* chart gridlines: one quiet step off the panel */
+  --hair: #333D3B;               /* hairlines between read-only sections */
   --ink: var(--powder-blue);     /* main text (7.6:1 on the background) */
   --muted: #8F99A6;              /* secondary text: between Powder Blue and
                                     Blue Slate, still easy to read (4.8:1 on a
@@ -58,8 +67,18 @@
 
   --sans: "IBM Plex Sans", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
 
-  --radius-panel: 0.9rem;
-  --radius-control: 0.7rem;
+  /* Type scale: ratio 1.25 from 17 px. */
+  --t-xs: 0.8125rem;    /* 13 */
+  --t-s: 0.9375rem;     /* 15 */
+  --t-m: 1.0625rem;     /* 17 */
+  --t-l: 1.3125rem;     /* 21 */
+  --t-xl: 1.6875rem;    /* 27 */
+  --t-2xl: 2.125rem;    /* 34 */
+  --t-3xl: 2.6875rem;   /* 43 */
+  --t-4xl: 4.25rem;     /* 68 */
+
+  --radius-panel: 0.85rem;
+  --radius-control: 0.6rem;
   --pad: 1.25rem;
 
   color-scheme: dark;
@@ -72,6 +91,7 @@
 
 html {
   font: 100%/1.45 var(--sans);
+  font-variant-numeric: tabular-nums;   /* digits line up and don't jiggle */
   -webkit-text-size-adjust: 100%;
   background: var(--night);
   color: var(--ink);
@@ -100,7 +120,7 @@ a, button { touch-action: manipulation; }
 }
 
 /* Shared line-icon style (power, back, chevrons). */
-.power svg, .back svg, .lift-button svg {
+.power svg, .back svg, .lift-arrow {
   fill: none;
   stroke: currentColor;
   stroke-width: 2;
@@ -207,9 +227,9 @@ a, button { touch-action: manipulation; }
 /* --- Page titles ---------------------------------------------------------- */
 
 .page-title {
-  margin: 1.5rem 0 1.25rem;
+  margin: 1.25rem 0 1.25rem;
   font-family: var(--sans);
-  font-size: 2rem;
+  font-size: var(--t-2xl);
   font-weight: 500;
   line-height: 1.1;
   letter-spacing: -0.01em;
@@ -225,41 +245,46 @@ a, button { touch-action: manipulation; }
 
 .lifts {
   flex: 1;
-  display: flex;
-  flex-direction: column;
-  gap: 0.75rem;
-  margin-bottom: 0.75rem;
+  display: grid;
+  grid-template-rows: repeat(3, 1fr);
+  gap: 0.625rem;
+  margin-bottom: 0.625rem;
 }
 
 .lift-button {
-  flex: 1;
-  min-height: 6rem;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: 0 1.25rem 0 1.5rem;
+  min-height: 7.5rem;
+  display: grid;
+  grid-template-columns: 1fr auto;
+  grid-template-rows: 1fr auto;
+  align-items: start;
+  column-gap: 1rem;
+  padding: 1.1rem 1.1rem 1rem 1.25rem;
   border: 1px solid var(--line);
   border-radius: var(--radius-panel);
   background: var(--panel);
   color: var(--ink);
-  font-family: var(--sans);
-  font-size: 2.25rem;
-  font-weight: 500;
-  line-height: 1;
-  letter-spacing: -0.01em;
   text-decoration: none;
   transition: background-color 110ms ease-out, transform 110ms ease-out;
 }
 .lift-button:active { background: var(--panel-press); transform: scale(0.985); }
-.lift-name { display: grid; gap: 0.6rem; }
-.lift-last {
-  color: var(--muted);
-  font-size: 0.9375rem;
-  font-weight: 400;
-  letter-spacing: 0;
-  font-variant-numeric: tabular-nums;
+.lift-name {
+  font-size: var(--t-3xl);
+  font-weight: 500;
+  line-height: 1;
+  letter-spacing: -0.02em;
 }
-.lift-button svg { width: 1.35rem; height: 1.35rem; color: var(--accent); flex-shrink: 0; }
+.lift-arrow { width: 1.35rem; height: 1.35rem; margin-top: 0.4rem; color: var(--accent); }
+.lift-last {
+  grid-column: 1;
+  align-self: end;
+  color: var(--muted);
+  font-size: var(--t-s);
+}
+.lift-last b { color: var(--ink); font-weight: 600; }
+
+/* The rep ladder in miniature: one line per rep, as long as its bar speed. */
+.mini-ladder { display: block; width: 3.25rem; height: 1.5rem; fill: var(--accent); }
+.lift-button .mini-ladder { grid-column: 2; grid-row: 2; align-self: end; }
 
 /* --- Buttons --------------------------------------------------------------- */
 
@@ -273,7 +298,7 @@ a, button { touch-action: manipulation; }
   border: 0;
   border-radius: var(--radius-control);
   font: inherit;
-  font-size: 1.0625rem;
+  font-size: var(--t-m);
   font-weight: 600;
   text-decoration: none;
   cursor: pointer;
@@ -328,7 +353,7 @@ a, button { touch-action: manipulation; }
 .sheet h2 {
   margin: 0 0 0.5rem;
   font-family: var(--sans);
-  font-size: 1.5rem;
+  font-size: var(--t-xl);
   font-weight: 500;
 }
 .sheet p {
@@ -364,21 +389,26 @@ a, button { touch-action: manipulation; }
 
 /* --- Lift page -------------------------------------------------------------- */
 
+.lift-head { margin: 1.25rem 0 0; }
 .lift-title {
-  margin: 1.5rem 0 0;
+  margin: 0;
   font-family: var(--sans);
-  font-size: 2.75rem;
+  font-size: var(--t-3xl);
   font-weight: 500;
   line-height: 1.05;
-  letter-spacing: -0.015em;
+  letter-spacing: -0.02em;
 }
+.lift-sub { margin: 0.35rem 0 0; color: var(--muted); font-size: var(--t-s); }
+.lift-sub:empty { display: none; }
+/* Once a set is under way, the set on screen is what matters. */
+.lift-page:has(.recorder:not([data-state="idle"])) .lift-sub { display: none; }
 
 /* --- Past lifts: tabs ------------------------------------------------------- */
 
 .segments {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
-  border-bottom: 1px solid var(--line);
+  border-bottom: 1px solid var(--hair);
 }
 
 .segment {
@@ -416,44 +446,58 @@ a, button { touch-action: manipulation; }
   flex: 1;
   display: flex;
   flex-direction: column;
-  align-items: center;
   justify-content: center;
   padding: 2rem 0;
-  text-align: center;
 }
 [data-state="idle"] .recorder-display { display: none; }
 
 .recorder-status {
   display: inline-flex;
   align-items: center;
-  gap: 0.5rem;
+  gap: 0.55rem;
   margin: 0;
   color: var(--ink);
   font-weight: 500;
 }
 
 .recorder-time {
-  margin: 0.25rem 0 0.75rem;
+  margin: 0.25rem 0 0.75rem -0.05em;
   color: var(--muted);
-  font-size: 5rem;
+  font-size: 7rem;
   font-weight: 500;
   line-height: 1;
-  letter-spacing: -0.02em;
-  font-variant-numeric: tabular-nums;   /* digits don't jiggle as they change */
+  letter-spacing: -0.04em;
 }
 [data-state="tracking"] .recorder-time { color: var(--accent); }
 
-.recorder-summary {
-  max-width: 20rem;
-  margin: 0;
-  color: var(--muted);
+.recorder-load-row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 1rem;
 }
+.recorder-load {
+  margin: 0;
+  font-size: var(--t-xl);
+  font-weight: 500;
+  letter-spacing: -0.01em;
+}
+.recorder-load:empty { display: none; }
+
+.recorder-summary {
+  max-width: 22rem;
+  margin: 2rem 0 0;
+  padding-top: 1rem;
+  border-top: 1px solid var(--hair);
+  color: var(--muted);
+  font-size: var(--t-s);
+}
+.recorder-summary:empty { display: none; }
 
 .recorder-hint {
   margin: 0;
   color: var(--muted);
-  font-size: 0.9375rem;
-  text-align: center;
+  font-size: var(--t-s);
 }
 
 /* A slow pulse shows tracking is live, even at a glance from across the room. */
@@ -473,17 +517,30 @@ a, button { touch-action: manipulation; }
 .recorder-error {
   margin: 0 0 1rem;
   color: var(--danger);
-  text-align: center;
 }
 
 /* After a set the results take over: the timer steps aside (its time is in
-   the summary line). */
+   the summary line), and the load becomes the heading, with Edit beside it. */
 [data-state="saved"] .recorder-time { display: none; }
 [data-state="saved"] .recorder-display {
   flex: 0;
-  padding: 1rem 0 1.25rem;
+  padding: 1.25rem 0 1.25rem;
+  border-bottom: 1px solid var(--hair);
 }
-[data-state="saved"] .recorder-summary { max-width: none; }
+[data-state="saved"] .recorder-status { color: var(--muted); font-size: var(--t-s); font-weight: 400; }
+[data-state="saved"] .recorder-load {
+  margin-top: 0.15rem;
+  font-size: var(--t-2xl);
+  font-weight: 600;
+  line-height: 1.1;
+  letter-spacing: -0.02em;
+}
+[data-state="saved"] .recorder-summary {
+  max-width: none;
+  margin-top: 0.35rem;
+  padding: 0;
+  border: 0;
+}
 /* Correcting a saved set: the recording tips don't apply. */
 [data-editing="true"] .recorder-hint,
 [data-editing="true"] .recorder-summary { display: none; }
@@ -492,8 +549,9 @@ a, button { touch-action: manipulation; }
 .link-button {
   display: inline-flex;
   align-items: center;
+  flex-shrink: 0;
   min-height: 2.75rem;
-  margin: -0.75rem 0;            /* a full-size target without stretching the line */
+  margin: -0.75rem -0.4rem;      /* a full-size target without stretching the line */
   padding: 0 0.4rem;
   border: 0;
   border-radius: var(--radius-control);
@@ -520,7 +578,7 @@ a, button { touch-action: manipulation; }
   justify-content: space-between;
   gap: 0.75rem;
   margin-bottom: 0.75rem;
-  padding: 0.25rem 0.5rem 0.25rem 1rem;
+  padding: 0.25rem 0.9rem 0.25rem 1rem;
   border: 1px solid var(--line);
   border-radius: var(--radius-control);
   background: var(--panel);
@@ -530,7 +588,7 @@ a, button { touch-action: manipulation; }
 
 .set-details {
   display: grid;
-  gap: 1.25rem;
+  gap: 1.5rem;
   margin-bottom: 1rem;
 }
 /* Before a set they fill the middle of the screen. */
@@ -538,13 +596,15 @@ a, button { touch-action: manipulation; }
 [data-state="starting"] .set-details {
   flex: 1;
   align-content: center;
+  padding: 1.5rem 0;
 }
 
 .stepper label {
-  display: block;
+  display: flex;
+  justify-content: space-between;
   margin-bottom: 0.5rem;
   color: var(--muted);
-  font-size: 0.9375rem;
+  font-size: var(--t-s);
   font-weight: 500;
 }
 .stepper .unit { font-weight: 400; }
@@ -553,7 +613,7 @@ a, button { touch-action: manipulation; }
   display: grid;
   grid-template-columns: 4.5rem 1fr 4.5rem;
   align-items: center;
-  height: 5.5rem;
+  height: 6rem;
   border: 1px solid var(--line);
   border-radius: var(--radius-panel);
   background: var(--panel);
@@ -569,11 +629,10 @@ a, button { touch-action: manipulation; }
   background: transparent;
   color: var(--ink);
   font: inherit;
-  font-size: 3rem;
+  font-size: var(--t-4xl);
   font-weight: 600;
-  letter-spacing: -0.02em;
+  letter-spacing: -0.03em;
   text-align: center;
-  font-variant-numeric: tabular-nums;
   -moz-appearance: textfield;
   caret-color: var(--accent);
 }
@@ -604,103 +663,172 @@ a, button { touch-action: manipulation; }
 .field-error {
   margin: 0.4rem 0 0;
   color: var(--danger);
-  font-size: 0.9375rem;
+  font-size: var(--t-s);
 }
 
-/* --- Your RPE ---------------------------------------------------------------- */
+/* --- Your RPE: a ruler from 6 to 10 ----------------------------------------- */
 
-.rating h2 {
-  margin: 0;
-  font-size: 1.0625rem;
-  font-weight: 600;
-}
-
-.rating-scale {
+.ruler {
   display: grid;
-  grid-template-columns: repeat(5, 1fr);
-  gap: 0.5rem;
-  margin-top: 0.5rem;
+  grid-template-columns: repeat(9, 1fr);
+  margin-top: 0.85rem;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-control);
+  background: var(--panel);
+  overflow: hidden;
 }
 
 .rating-option {
-  min-height: 3rem;
-  border: 1px solid var(--line);
-  border-radius: var(--radius-control);
+  position: relative;
+  min-width: 0;
+  min-height: 3.75rem;
+  padding: 0.95rem 0 0;
+  border: 0;
+  border-left: 1px solid var(--hair);
   background: transparent;
-  color: var(--ink);
+  color: var(--muted);
   font: inherit;
-  font-size: 1.0625rem;
-  font-weight: 600;
-  font-variant-numeric: tabular-nums;
+  font-size: var(--t-xs);
+  font-weight: 500;
   cursor: pointer;
   transition: background-color 110ms ease-out, color 110ms ease-out;
 }
-.rating-option:active { background: var(--panel-press); }
-/* Your own rating is important information: Cool Steel. */
-.rating-option[aria-pressed="true"] {
-  border-color: var(--accent);
-  background: var(--accent);
-  color: var(--night);
+.rating-option:first-child { border-left: 0; }
+.rating-option::before {          /* the tick */
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 50%;
+  width: 1px;
+  height: 0.45rem;
+  background: var(--line);
 }
+.rating-option.is-whole {
+  padding-top: 0.7rem;
+  color: var(--ink);
+  font-size: var(--t-l);
+  font-weight: 600;
+}
+.rating-option.is-whole::before { height: 0.6rem; background: var(--muted); }
+.rating-option:active { background: var(--panel-press); }
+.rating-option:focus-visible { outline-offset: -3px; }
+/* Your own rating is important information: Cool Steel. */
+.rating-option[aria-pressed="true"] { background: var(--accent); color: var(--night); }
+.rating-option[aria-pressed="true"]::before { background: var(--night); }
 
 .rating-compare {
   min-height: 1.45em;
-  margin: 0.6rem 0 0.15rem;
+  margin: 0.6rem 0 0;
   color: var(--muted);
-  font-size: 0.9375rem;
+  font-size: var(--t-s);
 }
 
 /* --- After a set: the rating card and the bar speed graphs ------------------- */
 
 .results {
   display: grid;
-  gap: 0.75rem;
   margin-bottom: 1rem;
 }
 
-.card {
-  padding: 1rem 1rem 0.75rem;
-  border: 1px solid var(--line);
-  border-radius: var(--radius-panel);
-  background: var(--panel);
-}
-
-.card-sub {
-  margin: 0.2rem 0 0.5rem;
-  color: var(--muted);
-  font-size: 0.875rem;
-}
-
-.card h2 {
+/* Read-only results: no panel, just a hairline between each. */
+.section { padding: 1.25rem 0; }
+.section + .section { border-top: 1px solid var(--hair); }
+.section h2 {
   margin: 0;
-  font-size: 1.0625rem;
+  font-size: var(--t-m);
   font-weight: 600;
 }
+.section-sub {
+  margin: 0.15rem 0 0;
+  color: var(--muted);
+  font-size: var(--t-s);
+}
+
+.caveat {
+  margin: 1rem 0 0;
+  color: var(--muted);
+  font-size: var(--t-xs);
+}
+
+/* --- The rep ladder: bar speed per rep --------------------------------------- */
+
+.ladder-summary {
+  display: flex;
+  align-items: baseline;
+  gap: 0.6rem;
+  margin: 0.75rem 0 0;
+}
+.ladder-summary:empty { display: none; }
+.ladder-loss {
+  color: var(--accent);
+  font-size: var(--t-3xl);
+  font-weight: 600;
+  line-height: 1;
+  letter-spacing: -0.03em;
+}
+.ladder-what { color: var(--muted); font-size: var(--t-s); }
+
+.ladder {
+  display: grid;
+  gap: 0.55rem;
+  margin: 1rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+.ladder li,
+.ladder-scale {
+  display: grid;
+  grid-template-columns: 1.6rem 1fr 3.4rem;
+  align-items: center;
+  gap: 0.75rem;
+}
+.ladder-rep { color: var(--muted); font-size: var(--t-s); }
+.ladder-track {
+  position: relative;
+  height: 1.25rem;
+  /* Gridlines at each scale mark, set from charts.js. */
+  background: linear-gradient(90deg, transparent calc(100% - 1px), var(--grid) 0) 0 0 / var(--ladder-step, 25%) 100%;
+}
+.ladder-fill {
+  position: absolute;
+  inset: 0 auto 0 0;
+  border-radius: 0 3px 3px 0;
+  background: var(--accent);
+  transform-origin: left;
+  animation: ladder-grow 520ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  animation-delay: calc(var(--i, 0) * 50ms);
+}
+@keyframes ladder-grow { from { transform: scaleX(0); } }
+.ladder-speed { font-size: var(--t-m); font-weight: 600; text-align: right; }
+
+.ladder-scale { margin-top: 0.35rem; color: var(--muted); font-size: var(--t-xs); }
+.ladder-ticks { position: relative; height: 1.2em; }
+.ladder-ticks span { position: absolute; transform: translateX(-50%); }
+.ladder-ticks span:first-child { transform: none; }
 
 /* Caveats about the graphs ("Found 4 reps, but you entered 5."). Plain text,
    not an alarm: the numbers are still shown. */
 .analysis-note {
-  padding: 0 0.25rem;
+  padding-top: 1.25rem;
+  border-top: 1px solid var(--hair);
   color: var(--muted);
-  font-size: 0.9375rem;
+  font-size: var(--t-s);
 }
 .analysis-note p { margin: 0 0 0.35rem; }
 /* "Change to 3 reps", right under the note that explains it. */
-.fix-reps { justify-self: start; margin-top: -0.75rem; }
+.fix-reps { justify-self: start; margin: -0.5rem 0 -0.75rem -0.4rem; }
 
 .chart { position: relative; }
 .chart svg { display: block; overflow: visible; }
 
 /* Chart ink: the data is Cool Steel; everything else stays quiet. */
-.c-grid { stroke: var(--grid); stroke-width: 1; }
+.c-grid { stroke: var(--hair); stroke-width: 1; }
 .c-zero { stroke: var(--muted); stroke-width: 1; }
 .c-axis { fill: var(--muted); font-size: 11px; font-variant-numeric: tabular-nums; }
 .c-value { fill: var(--ink); font-size: 12px; font-weight: 600; }
-.c-bar { fill: var(--accent); transition: filter 100ms ease-out; }
-.c-bar.is-active { filter: brightness(1.25); }
 .c-rep { fill: var(--accent); opacity: 0.16; }
 .c-line { fill: none; stroke: var(--accent); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
-.c-dot { fill: var(--accent); stroke: var(--panel); stroke-width: 2; }
+.c-dot { fill: var(--accent); stroke: var(--night); stroke-width: 2; }
 .c-crosshair { stroke: var(--muted); stroke-width: 1; }
 .c-hit { fill: transparent; cursor: pointer; outline: none; }
 .c-hit:focus-visible { stroke: var(--accent); stroke-width: 1.5; }
@@ -726,15 +854,14 @@ a, button { touch-action: manipulation; }
 .c-table summary {
   padding: 0.35rem 0;
   color: var(--muted);
-  font-size: 0.875rem;
+  font-size: var(--t-s);
   cursor: pointer;
 }
 .c-table table {
   width: 100%;
   margin: 0.25rem 0 0.25rem;
   border-collapse: collapse;
-  font-size: 0.875rem;
-  font-variant-numeric: tabular-nums;
+  font-size: var(--t-s);
 }
 .c-table th, .c-table td {
   padding: 0.3rem 0;
@@ -756,7 +883,7 @@ a, button { touch-action: manipulation; }
 .set-day h2 {
   margin: 0 0 0.5rem;
   color: var(--muted);
-  font-size: 0.9375rem;
+  font-size: var(--t-s);
   font-weight: 500;
 }
 
@@ -770,7 +897,7 @@ a, button { touch-action: manipulation; }
 }
 
 /* Load on the left, then the time; your RPE on the right. */
-.set-row + .set-row { border-top: 1px solid var(--line); }
+.set-row + .set-row { border-top: 1px solid var(--hair); }
 .set-row:first-child .set-link { border-radius: var(--radius-panel) var(--radius-panel) 0 0; }
 .set-row:last-child .set-link { border-radius: 0 0 var(--radius-panel) var(--radius-panel); }
 .set-row:only-child .set-link { border-radius: var(--radius-panel); }
@@ -778,15 +905,15 @@ a, button { touch-action: manipulation; }
 /* The whole row is one link to the set's graphs. */
 .set-link {
   display: grid;
-  grid-template-columns: 1fr auto auto;
-  grid-template-areas: "load rpe chevron" "time rpe chevron";
+  grid-template-columns: 1fr 2.5rem 4.25rem 1rem;
+  grid-template-areas: "load ladder rpe chevron" "time ladder rpe chevron";
   align-items: center;
   column-gap: 1rem;
   padding: 0.8rem 0.75rem 0.8rem 1rem;
   color: inherit;
   text-decoration: none;
-  font-variant-numeric: tabular-nums;
 }
+.set-link .mini-ladder { grid-area: ladder; width: 100%; height: 1.25rem; }
 .set-link:active { background: var(--panel-press); }
 .set-chevron {
   grid-area: chevron;
@@ -801,20 +928,33 @@ a, button { touch-action: manipulation; }
 
 /* --- One past set ---------------------------------------------------------- */
 
-.set-detail .page-title { margin-bottom: 0.35rem; }
-.set-detail-meta {
-  display: flex;
-  justify-content: space-between;
-  margin: 0 0 1.25rem;
-  color: var(--muted);
+.set-head {
+  margin: 1.25rem 0 0;
+  padding-bottom: 1.25rem;
+  border-bottom: 1px solid var(--hair);
 }
+.set-head-kicker { margin: 0; color: var(--muted); font-size: var(--t-s); }
+.set-head-row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 1rem;
+}
+.set-head h1 {
+  margin: 0.15rem 0 0;
+  font-size: var(--t-2xl);
+  font-weight: 600;
+  line-height: 1.1;
+  letter-spacing: -0.02em;
+}
+.set-head .set-rpe { font-size: var(--t-l); white-space: nowrap; }
 
-.set-load { grid-area: load; font-size: 1.0625rem; font-weight: 600; }
-.set-load.is-missing { color: var(--muted); font-weight: 400; }
-.set-time { grid-area: time; color: var(--muted); font-size: 0.875rem; }
+.set-load { grid-area: load; font-size: var(--t-m); font-weight: 600; }
+.set-load.is-missing { color: var(--muted); font-size: var(--t-s); font-weight: 400; white-space: nowrap; }
+.set-time { grid-area: time; color: var(--muted); font-size: var(--t-xs); }
 /* Your own rating is important information: Cool Steel. */
-.set-rpe { grid-area: rpe; color: var(--accent); font-weight: 600; }
-.set-rpe.is-unrated { color: var(--muted); font-weight: 400; }
+.set-rpe { grid-area: rpe; color: var(--accent); font-weight: 600; text-align: right; white-space: nowrap; }
+.set-rpe.is-unrated { color: var(--muted); font-weight: 400; font-size: var(--t-xs); }
 
 /* --- Empty states ---------------------------------------------------------- */
 
@@ -828,7 +968,7 @@ a, button { touch-action: manipulation; }
   padding: 2rem 0;
   text-align: center;
 }
-.empty-state h2 { margin: 0; font-size: 1.25rem; font-weight: 600; }
+.empty-state h2 { margin: 0; font-size: var(--t-l); font-weight: 600; }
 .empty-state p { max-width: 18rem; margin: 0 0 0.75rem; color: var(--muted); }
 
 /* --- Reduced motion: keep the feedback, drop the movement ----------------- */
@@ -836,6 +976,7 @@ a, button { touch-action: manipulation; }
 @media (prefers-reduced-motion: reduce) {
   .lift-button:active, .button:active { transform: none; }
   [data-state="tracking"] .recording-dot { animation: none; }
+  .ladder-fill { animation: none; }
   .sheet[open] { animation: fade-in 200ms ease-out; }
   .spinner { animation-duration: 2.4s; }
 }

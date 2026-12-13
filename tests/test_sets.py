@@ -226,3 +226,24 @@ def test_a_set_that_cant_be_analysed_can_still_be_rated(client, tmp_path, monkey
     assert rated.status_code == 200
     assert rated.get_json()["reported_rpe"] == 8.0
     assert "Couldn't work out bar speed" in rated.get_json()["analysis"]["error"]
+
+
+def test_lift_buttons_and_past_lifts_draw_each_sets_rep_ladder(client, tmp_path, monkeypatch):
+    module = sys.modules["rpecalc_web_app"]
+    monkeypatch.setattr(module, "rep_speeds", lambda path: [0.5, 0.4])
+    save_set(tmp_path, "squat", "2026-12-12_10-00-00.csv", weight_kg=140.0, reps=2)
+
+    home = client.get("/").get_data(as_text=True)
+    assert home.count('class="mini-ladder"') == 1            # squat only: the others have no sets
+    assert 'width="48.00"' in home and 'width="38.40"' in home   # fastest rep is full width
+
+    history = client.get("/history/squat").get_data(as_text=True)
+    assert history.count('class="mini-ladder"') == 1
+
+    lift = client.get("/lift/squat").get_data(as_text=True)
+    assert "Last set 140 kg × 2, not rated" in lift
+
+
+def test_sets_without_reps_draw_no_ladder(client, tmp_path):
+    save_set(tmp_path, "squat", "2026-12-12_10-00-00.csv")   # sensor still: no reps found
+    assert "mini-ladder" not in client.get("/").get_data(as_text=True)

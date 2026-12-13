@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% from "_mini_ladder.html" import mini_ladder %}
 
 {% block title %}Past lifts – RPECalc{% endblock %}
 
@@ -37,6 +38,7 @@
                   <span class="set-load is-missing">No weight or reps</span>
                 {% endif %}
                 <span class="set-time">{{ set.time }}</span>
+                {{ mini_ladder(set.speeds) }}
                 {% if set.rpe is not none %}
                   <span class="set-rpe">RPE {{ "%g" | format(set.rpe) }}</span>
                 {% else %}

@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% from "_mini_ladder.html" import mini_ladder %}
 
 {# Top right, next to the battery it protects, and away from the top-left
    corner where every other page has its Back link. #}
@@ -13,15 +14,24 @@
 {% block content %}
   <h1 class="page-title">Choose a lift</h1>
 
-  <!-- The three lifts. Identical on purpose: no lift is more important. -->
+  <!-- The three lifts. Identical on purpose: no lift is more important.
+       Name top left, last set bottom left, that set's rep ladder bottom right. -->
   <nav class="lifts" aria-label="Lifts">
     {% for key, name in lifts.items() %}
+      {% set last = last_sets[key] %}
       <a class="lift-button" href="{{ url_for('lift', lift=key) }}">
-        <span class="lift-name">
-          {{ name }}
-          <span class="lift-last">{{ last_sets[key] }}</span>
+        <span class="lift-name">{{ name }}</span>
+        <svg class="lift-arrow" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg>
+        <span class="lift-last">
+          {%- if last is none -%}
+            No sets yet
+          {%- elif last.load -%}
+            Last set <b>{{ last.load }}</b>{% if last.when %}, {{ last.when }}{% endif %}
+          {%- else -%}
+            Last set recorded {{ last.when }}
+          {%- endif -%}
         </span>
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg>
+        {% if last %}{{ mini_ladder(last.speeds) }}{% endif %}
       </a>
     {% endfor %}
   </nav>

@@ -18,16 +18,16 @@
 
 {% block content %}
   <!-- One saved set, read-only: what was lifted, how hard it felt, and its graphs. -->
-  <header class="set-detail">
-    <h1 class="page-title">{{ lifts[lift] }}{% if load %}, {{ load }}{% endif %}</h1>
-    <p class="set-detail-meta">
-      <span>{{ when }}</span>
+  <header class="set-head">
+    <p class="set-head-kicker">{{ lifts[lift] }}, {{ when }}</p>
+    <div class="set-head-row">
+      <h1>{{ load or "No weight or reps" }}</h1>
       {% if set.reported_rpe is not none %}
         <span class="set-rpe">RPE {{ "%g" | format(set.reported_rpe) }}</span>
       {% else %}
         <span class="set-rpe is-unrated">Not rated</span>
       {% endif %}
-    </p>
+    </div>
   </header>
 
   <div class="results" id="results">
