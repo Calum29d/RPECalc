@@ -74,6 +74,9 @@ if (sheet) {
       if (!response.ok) throw new Error(data.error);
 
       await waitUntilOffline();
+      document.getElementById("done-detail").textContent =
+        "The Pi has shut down. Once its green light is off, you can switch off the battery." +
+        (data.saved_set ? " Your set was saved first." : "");
       showStep("done");
     } catch (err) {
       document.getElementById("error-detail").textContent =
@@ -88,18 +91,30 @@ const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 // The Pi stops answering when its network shuts down, which happens part way
 // through shutting down. Wait for that, then allow extra time for the rest
 // (the memory card is the last thing to finish).
-const EXTRA_WAIT_MS = 10_000;
+const EXTRA_WAIT_MS = 15_000;
+// One missed check could just be a Wi-Fi blip, so the Pi only counts as off
+// after this many misses in a row.
+const MISSES_NEEDED = 3;
+const GIVE_UP_MS = 60_000;
 
 async function waitUntilOffline() {
-  for (;;) {
+  const started = Date.now();
+  let misses = 0;
+  while (misses < MISSES_NEEDED) {
+    if (Date.now() - started > GIVE_UP_MS) {
+      throw new Error(
+        "The Pi didn't shut down. Try again. Only switch off the battery once the Pi's green light is off."
+      );
+    }
     await sleep(1000);
     try {
       const controller = new AbortController();
       const timer = setTimeout(() => controller.abort(), 1500);
       await fetch("/api/status", { cache: "no-store", signal: controller.signal });
       clearTimeout(timer);
+      misses = 0;  // it answered, so it's still on
     } catch {
-      break;  // no answer: the Pi is going down
+      misses += 1;
     }
   }
   await sleep(EXTRA_WAIT_MS);

@@ -42,6 +42,18 @@ source .venv/bin/activate        # Windows: .venv\Scripts\Activate.ps1
 pip install -r requirements.txt
 ```
 
+## Shutting down from the dashboard
+
+The Shut down button on the dashboard needs a one-time setup on the Pi, because
+powering off needs permission. In the project folder on the Pi, run:
+
+    sudo sh deploy/allow-shutdown.sh
+
+It lets your user run `shutdown -h now` without a password, and nothing else.
+If a set is being recorded when you shut down, it's saved first. Switch the
+battery off only once the dashboard says "Safe to switch off" and the Pi's
+green light is off.
+
 ## Roadmap
 
 1. Environment setup

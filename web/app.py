@@ -292,32 +292,45 @@ def battery():
         return jsonify(error=f"Can't read the battery: {err}"), 503
 
 
-SHUTDOWN_COMMAND = "/usr/sbin/shutdown"
+# The one command the sudoers rule allows (see deploy/allow-shutdown.sh).
+SHUTDOWN_ARGS = ["/usr/sbin/shutdown", "-h", "now"]
 
 
 @app.route("/api/shutdown", methods=["POST"])
 def shutdown():
     """Power the Pi off safely, so the battery can then be switched off.
 
-    Needs a sudoers rule letting this user run /usr/sbin/shutdown without a
-    password (see the README).
+    Needs a sudoers rule letting this user run that command without a
+    password: run deploy/allow-shutdown.sh once (see the README). A set that
+    is being recorded is saved first, so it isn't lost.
     """
     # Check permission first, so the phone gets a clear error instead of a
     # Pi that silently stays on. "sudo -n" fails instead of asking for a password.
     allowed = subprocess.run(
-        ["sudo", "-n", "-l", SHUTDOWN_COMMAND],
+        ["sudo", "-n", "-l", *SHUTDOWN_ARGS],
         capture_output=True,
     ).returncode == 0
     if not allowed:
-        return jsonify(error="The Pi isn't set up to shut down from the dashboard yet."), 500
+        return jsonify(
+            error="The Pi isn't set up to shut down from the dashboard yet. "
+                  "On the Pi, run: sudo sh deploy/allow-shutdown.sh"
+        ), 500
+
+    saved_set = False
+    if get_tracker().is_tracking:
+        try:
+            get_tracker().stop()
+            saved_set = True
+        except TrackerIdle:
+            pass  # it finished by itself a moment ago, and was saved
 
     # Wait a moment before shutting down, so this reply reaches the phone.
     def power_off():
         time.sleep(1)
-        subprocess.run(["sudo", "-n", SHUTDOWN_COMMAND, "-h", "now"])
+        subprocess.run(["sudo", "-n", *SHUTDOWN_ARGS])
 
     threading.Thread(target=power_off, daemon=True).start()
-    return jsonify(ok=True)
+    return jsonify(ok=True, saved_set=saved_set)
 
 
 @app.route("/api/status")
