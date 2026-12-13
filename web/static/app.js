@@ -13,13 +13,21 @@ async function refreshBattery() {
     const data = await response.json();
     if (!response.ok) throw new Error(data.error);
 
-    el.style.setProperty("--level", data.percent);
-    text.textContent = data.percent + "%";
+    // The percentage comes from the battery's voltage, and the charger pushes
+    // that voltage up, so while charging the number would read too high
+    // (75% shows as 95%). Show only the charging bolt instead.
     el.classList.remove("is-unknown");
-    el.classList.toggle("is-low", data.percent <= LOW_BATTERY_PERCENT && !data.charging);
     el.classList.toggle("is-charging", data.charging);
-    el.setAttribute("aria-label",
-      `Pi battery: ${data.percent}%${data.charging ? ", charging" : ""}`);
+    if (data.charging) {
+      text.textContent = "";
+      el.classList.remove("is-low");
+      el.setAttribute("aria-label", "Pi battery: charging");
+    } else {
+      el.style.setProperty("--level", data.percent);
+      text.textContent = data.percent + "%";
+      el.classList.toggle("is-low", data.percent <= LOW_BATTERY_PERCENT);
+      el.setAttribute("aria-label", `Pi battery: ${data.percent}%`);
+    }
   } catch (err) {
     el.style.setProperty("--level", 0);
     text.textContent = "–";

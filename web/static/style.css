@@ -196,6 +196,9 @@ a, button { touch-action: manipulation; }
   stroke-width: 1.2;
 }
 .battery.is-charging .battery-bolt { display: block; }
+/* While charging the level isn't known (see app.js), so show only the bolt. */
+.battery.is-charging .battery-text { display: none; }
+.battery.is-charging .battery-fill { background: transparent; }
 .battery.is-low { color: var(--danger); }
 .battery.is-low .battery-fill { background: var(--danger); }
 .battery.is-unknown .battery-fill { background: transparent; }
