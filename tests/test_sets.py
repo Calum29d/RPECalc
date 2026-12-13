@@ -102,11 +102,9 @@ def test_routes_rate_correct_discard_and_restore(client, tmp_path):
 
     rated = client.patch(url, json={"reported_rpe": 8}).get_json()
     assert rated["reported_rpe"] == 8.0
-    assert len(rated["analysis"]["rpe"]) == 5
 
     fixed = client.patch(url, json={"reps": 3}).get_json()
     assert fixed["reps"] == 3 and fixed["reported_rpe"] == 8.0
-    assert len(fixed["analysis"]["rpe"]) == 3
 
     bad = client.patch(url, json={"weight_kg": 900})
     assert bad.status_code == 400
@@ -148,8 +146,19 @@ def test_unrated_returns_todays_latest_set_until_it_is_rated(client, tmp_path):
     save_set(tmp_path, "squat", name, weight_kg=140.0, reps=3)
     found = client.get("/api/sets/squat/unrated").get_json()["set"]
     assert found["file"] == name and found["weight_kg"] == 140.0
-    assert len(found["analysis"]["rpe"]) == 3
 
     client.patch(f"/api/sets/squat/{name}", json={"reported_rpe": 9})
     assert client.get("/api/sets/squat/unrated").get_json() == {"set": None}
     assert client.get("/api/sets/curls/unrated").status_code == 404
+
+
+def test_preliminary_build_has_no_demo_mode_or_made_up_analysis(client, tmp_path):
+    import sys
+
+    app_module = sys.modules["rpecalc_web_app"]
+    assert not hasattr(app_module, "DEMO")
+    assert "demo" not in client.get("/api/status").get_json()
+
+    save_set(tmp_path, "squat", "2026-12-12_10-00-00.csv")
+    edited = client.patch("/api/sets/squat/2026-12-12_10-00-00.csv", json={"reps": 4}).get_json()
+    assert "analysis" not in edited

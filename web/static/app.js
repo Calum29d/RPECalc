@@ -53,7 +53,6 @@ if (sheet) {
   });
   document.getElementById("shutdown-cancel").addEventListener("click", () => sheet.close());
   document.getElementById("shutdown-close").addEventListener("click", () => sheet.close());
-  document.getElementById("demo-close").addEventListener("click", () => sheet.close());
 
   // Tapping the dimmed area outside the sheet closes it, but only while
   // nothing is happening yet.
@@ -74,15 +73,7 @@ if (sheet) {
       const data = await response.json();
       if (!response.ok) throw new Error(data.error);
 
-      if (data.demo) {
-        // Demo mode: nothing really shuts down, so pretend.
-        await sleep(3000);
-        document.getElementById("done-detail").textContent =
-          "This is demo mode, so nothing was shut down.";
-        document.getElementById("demo-close").hidden = false;
-      } else {
-        await waitUntilOffline();
-      }
+      await waitUntilOffline();
       showStep("done");
     } catch (err) {
       document.getElementById("error-detail").textContent =

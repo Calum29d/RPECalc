@@ -34,7 +34,7 @@ RPE is subjective: two lifters moving the bar at the same speed can report diffe
 **Built:**
 - Mobile-only dashboard: lift choice, Pi battery level, safe shutdown, and Past lifts tabs (empty for now).
 - Set recording at 100 Hz on the Pi, saved as CSV with the lift, weight and reps.
-- After each set, a bar-speed-per-rep graph and an estimated-RPE graph.
+- After each set: rate your own RPE, correct the weight and reps, or discard the set. Graphs of bar speed and estimated RPE are hidden until the real analysis exists.
 
 **Constraints:**
 - Mobile web only, on a phone-width screen.
@@ -63,7 +63,7 @@ RPE is subjective: two lifters moving the bar at the same speed can report diffe
 ## Evidence on Hand
 
 - **No real sensor recordings exist yet.** The MPU6050 stopped responding on 2026-12-12 and needs reconnecting.
-- **No trained model exists.** The post-set graphs show **example data** from `src/rpecalc/analysis.py`, labelled "Example data" in the interface.
+- **No trained model exists**, and there's no velocity calculation yet, so the dashboard shows no bar-speed or RPE estimates. The preliminary build has no demo mode or made-up data.
 - Do not present example numbers, accuracy figures or results as real until they are measured.
 
 ## Product Principles

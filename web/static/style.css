@@ -42,7 +42,6 @@
                                     too light to put text on. */
   --panel-press: #2F3937;        /* a panel while it's being pressed */
   --line: var(--blue-slate);     /* borders and dividers */
-  --grid: #36403E;               /* chart gridlines: one quiet step off the panel */
   --ink: var(--powder-blue);     /* main text (7.6:1 on the background) */
   --muted: #8F99A6;              /* secondary text: between Powder Blue and
                                     Blue Slate, still easy to read (4.8:1 on a
@@ -647,7 +646,8 @@ a, button { touch-action: manipulation; }
   font-size: 0.9375rem;
 }
 
-/* --- Results: the two graphs after a set ------------------------------------ */
+/* --- After a set: the rating card --------------------------------------------
+   Graphs of bar speed and estimated RPE will join it once real analysis exists. */
 
 .results {
   display: grid;
@@ -655,106 +655,18 @@ a, button { touch-action: manipulation; }
   margin-bottom: 1rem;
 }
 
-.chart-card {
+.card {
   padding: 1rem 1rem 0.75rem;
   border: 1px solid var(--line);
   border-radius: var(--radius-panel);
   background: var(--panel);
 }
 
-.chart-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0.5rem;
-}
-.chart-head h2 {
-  margin: 0;
-  font-size: 1.0625rem;
-  font-weight: 600;
-}
-
-/* Says plainly that these numbers aren't measurements yet. */
-.example-tag {
-  flex-shrink: 0;
-  padding: 0.15rem 0.5rem;
-  border: 1px solid var(--line);
-  border-radius: 999px;
-  color: var(--muted);
-  font-size: 0.8125rem;
-}
-
-.chart-sub {
+.card-sub {
   margin: 0.2rem 0 0.5rem;
   color: var(--muted);
   font-size: 0.875rem;
 }
-
-/* The one big number on the screen. Proportional figures look tighter at
-   this size than tabular ones. */
-.hero-figure {
-  margin: 0.25rem 0 0;
-  color: var(--ink);
-  font-size: 3.25rem;
-  font-weight: 600;
-  line-height: 1;
-  letter-spacing: -0.02em;
-}
-
-.chart { position: relative; }
-.chart svg { display: block; overflow: visible; }
-
-/* Chart ink: the data is Cool Steel; everything else stays quiet. */
-.c-grid { stroke: var(--grid); stroke-width: 1; }
-.c-axis { fill: var(--muted); font-size: 11px; font-variant-numeric: tabular-nums; }
-.c-value { fill: var(--ink); font-size: 12px; font-weight: 600; }
-.c-bar { fill: var(--accent); transition: filter 100ms ease-out; }
-.c-bar.is-active { filter: brightness(1.25); }
-.c-line { fill: none; stroke: var(--accent); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
-.c-dot { fill: var(--accent); stroke: var(--panel); stroke-width: 2; }
-.c-dot.is-active { r: 5; }
-.c-crosshair { stroke: var(--muted); stroke-width: 1; }
-.c-hit { fill: transparent; cursor: pointer; outline: none; }
-.c-hit:focus-visible { stroke: var(--accent); stroke-width: 1.5; }
-
-.c-tooltip {
-  position: absolute;
-  z-index: 1;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  padding: 0.3rem 0.55rem;
-  border: 1px solid var(--line);
-  border-radius: 0.5rem;
-  background: var(--night);
-  white-space: nowrap;
-  pointer-events: none;
-  transform: translate(-50%, -100%);
-}
-.c-tooltip strong { color: var(--ink); font-size: 0.9375rem; font-weight: 600; }
-.c-tooltip span { color: var(--muted); font-size: 0.75rem; }
-
-.c-table { margin-top: 0.25rem; }
-.c-table summary {
-  padding: 0.35rem 0;
-  color: var(--muted);
-  font-size: 0.875rem;
-  cursor: pointer;
-}
-.c-table table {
-  width: 100%;
-  margin: 0.25rem 0 0.25rem;
-  border-collapse: collapse;
-  font-size: 0.875rem;
-  font-variant-numeric: tabular-nums;
-}
-.c-table th, .c-table td {
-  padding: 0.3rem 0;
-  border-bottom: 1px solid var(--grid);
-  text-align: left;
-}
-.c-table th { color: var(--muted); font-weight: 500; }
-.c-table th:last-child, .c-table td:last-child { text-align: right; }
 
 .history-page {
   flex: 1;

@@ -1,6 +1,6 @@
 // The recorder on a lift page: enter weight and reps, Start recording / Stop,
-// a running timer, then the saved set: rate how hard it felt, see its graphs,
-// correct its weight and reps, or discard it. The Pi does the actual
+// a running timer, then the saved set: rate how hard it felt, correct its
+// weight and reps, or discard it. The Pi does the actual
 // tracking (see /api/sets/*); this page only starts it, stops it and shows results.
 
 const recorder = document.getElementById("recorder");
@@ -134,6 +134,11 @@ function describeLoad(set) {
   return `${formatWeight(set.weight_kg)} × ${set.reps}`;
 }
 
+// RPE is in half points, so "8" or "8.5", never "8.0".
+function formatRpe(value) {
+  return Number.isInteger(value) ? String(value) : value.toFixed(1);
+}
+
 // --- Showing each state ------------------------------------------------------
 
 let timerStart = null;   // performance.now() value at which the set began
@@ -229,11 +234,9 @@ function renderRating(set) {
   el.ratingButtons.forEach((button) => {
     button.setAttribute("aria-pressed", String(Number(button.dataset.rpe) === rated));
   });
-  const estimated = set.analysis && set.analysis.estimated_rpe;
-  const estimate = estimated != null ? ` The estimate is ${formatRpe(estimated)}.` : "";
   el.ratingCompare.textContent = rated != null
-    ? `You said ${formatRpe(rated)}.${estimate}`
-    : `You haven't rated this set.${estimate}`;
+    ? `You said ${formatRpe(rated)}.`
+    : "You haven't rated this set.";
 }
 
 function showFinished(set, status = "Set saved") {
@@ -251,7 +254,6 @@ function showFinished(set, status = "Set saved") {
   renderRating(set);
   el.start.textContent = "Record another set";
   showError(null);
-  if (set.analysis) Charts.renderResults(set.analysis);
 }
 
 // Correcting a saved set: show the weight and reps again, filled in.

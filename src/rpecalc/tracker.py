@@ -6,7 +6,7 @@ tracking carries on even while the phone is busy filming in another app.
 
 The tracker doesn't talk to hardware itself. It's given a ``read_sample``
 function that returns one reading in SI units (see ``recording.py``). On the
-Pi that reads the MPU6050; in demo mode and in tests it returns made-up data.
+Pi that reads the MPU6050; in tests it returns made-up data.
 """
 
 from __future__ import annotations

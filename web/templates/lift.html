@@ -3,7 +3,6 @@
 {% block title %}{{ lifts[lift] }} – RPECalc{% endblock %}
 
 {% block scripts %}
-  <script src="{{ url_for('static', filename='charts.js') }}" defer></script>
   <script src="{{ url_for('static', filename='lift.js') }}" defer></script>
 {% endblock %}
 
@@ -58,11 +57,12 @@
       <p class="recorder-hint" id="rec-hint">Tap Start recording, then film the set in your camera app. Hold − or + to change the numbers faster.</p>
     </div>
 
-    <!-- After a set: how hard it felt, then the graphs (filled in by charts.js). -->
+    <!-- After a set: how hard it felt. Graphs of bar speed and estimated RPE
+         come back here once the real analysis exists. -->
     <div class="results" id="results" hidden>
-      <section class="chart-card rating" aria-labelledby="rating-title">
+      <section class="card rating" aria-labelledby="rating-title">
         <h2 id="rating-title">How hard was that?</h2>
-        <p class="chart-sub" id="rating-sub">Tap your RPE. Tap it again to clear it.</p>
+        <p class="card-sub" id="rating-sub">Tap your RPE. Tap it again to clear it.</p>
         <div class="rating-scale" role="group" aria-labelledby="rating-title" id="rating-scale">
           {% for value in ["6", "6.5", "7", "7.5", "8", "8.5", "9", "9.5", "10"] %}
             <button type="button" class="rating-option" data-rpe="{{ value }}" aria-pressed="false">{{ value }}</button>
@@ -70,25 +70,6 @@
         </div>
         <p class="rating-compare" id="rating-compare" aria-live="polite"></p>
       </section>
-
-      <article class="chart-card" aria-labelledby="velocity-title">
-        <header class="chart-head">
-          <h2 id="velocity-title">Bar speed per rep</h2>
-          <span class="example-tag" data-example hidden>Example data</span>
-        </header>
-        <p class="chart-sub" id="velocity-sub"></p>
-        <div class="chart" id="velocity-chart"></div>
-      </article>
-
-      <article class="chart-card" aria-labelledby="rpe-title">
-        <header class="chart-head">
-          <h2 id="rpe-title">Estimated RPE</h2>
-          <span class="example-tag" data-example hidden>Example data</span>
-        </header>
-        <p class="hero-figure" id="rpe-value"></p>
-        <p class="chart-sub">How hard each rep was, estimated from bar speed</p>
-        <div class="chart" id="rpe-chart"></div>
-      </article>
     </div>
 
     <p class="recorder-error" id="rec-error" role="alert" hidden></p>

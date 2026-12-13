@@ -2,15 +2,14 @@
 
 Pages (built from templates/, styled by static/style.css):
     /                  main dashboard: pick a lift, battery, shut down
-    /lift/<lift>       record a set (not built yet)
-    /history/<lift>    past sets for one lift (not built yet)
+    /lift/<lift>       record a set, then rate it, correct it or discard it
+    /history/<lift>    past sets for one lift (a count for now)
 
 JSON API (called by static/app.js and, later, the recording pages):
     /api/battery       charge from the UPS HAT
     /api/shutdown      POST: power the Pi off safely
     /api/sets/start    POST {"lift", "weight_kg", "reps"}: start tracking a set
-    /api/sets/stop     POST: stop, save to data/sets/<lift>/, return the
-                       set with its analysis (example data for now)
+    /api/sets/stop     POST: stop, save to data/sets/<lift>/, return the set
     /api/sets/status   is a set being tracked, or how did the last one end
     /api/sets/<lift>/unrated          today's latest set, if not rated yet
     /api/sets/<lift>/<file>           PATCH: correct weight/reps, add your RPE
@@ -23,18 +22,9 @@ Run on the Pi (from the project folder, with the venv active):
     python web/app.py
 
 then open http://rpecalc.local:5000 on any device on the same network.
-
-Demo mode (for designing the page on a PC with no sensor):
-
-    python web/app.py --demo
-
-then open http://localhost:5000. The API returns made-up readings that
-imitate sets of squats, and tracked sets are marked "simulated".
 """
 
-import argparse
 import math
-import random
 import socket
 import struct
 import subprocess
@@ -50,7 +40,6 @@ PROJECT_DIR = Path(__file__).resolve().parents[1]
 # Let this script import the rpecalc package from src/ without installing it.
 sys.path.insert(0, str(PROJECT_DIR / "src"))
 
-from rpecalc.analysis import analyse_set  # noqa: E402
 from rpecalc.recording import MAX_REPS, MAX_WEIGHT_KG, read_set_details  # noqa: E402
 from rpecalc.sets import (  # noqa: E402
     SET_NAME, SetNotFound, discard_set, latest_set, list_sets, restore_set, set_path, update_set,
@@ -63,50 +52,6 @@ SETS_DIR = PROJECT_DIR / "data" / "sets"
 app = Flask(__name__)
 
 STARTED_AT = time.monotonic()
-DEMO = False  # set by --demo when the script is run
-
-
-# --- Demo data ---------------------------------------------------------------
-# A fake lifter does 5 reps (3 s each), rests 6 s, and repeats. The bar moves
-# up and down along the sensor's z axis, so z reads about 1 g (gravity) plus
-# the bar's own acceleration; x and y stay near 0 with a little noise.
-DEMO_REPS = 5
-DEMO_REP_S = 3.0
-DEMO_REST_S = 6.0
-DEMO_DEPTH_M = 0.6  # how far the bar travels each rep
-
-
-def demo_imu() -> dict:
-    """A made-up MPU6050 reading, in the same shape as read_imu()."""
-    t = (time.monotonic() - STARTED_AT) % (DEMO_REPS * DEMO_REP_S + DEMO_REST_S)
-    lifting = t < DEMO_REPS * DEMO_REP_S
-
-    vertical_g = 0.0
-    tilt_dps = 0.0
-    if lifting:
-        # Bar height follows a cosine wave: top -> bottom -> top each rep.
-        # Its acceleration is the second derivative of that wave.
-        w = 2 * math.pi / DEMO_REP_S
-        phase = w * t
-        vertical_g = (DEMO_DEPTH_M / 2) * w**2 * math.cos(phase) / 9.81
-        tilt_dps = 8 * math.sin(phase)  # the bar rocks slightly as it moves
-
-    def noise(size):
-        return random.gauss(0, size)
-
-    return {
-        "accel_g": [
-            round(noise(0.01), 3),
-            round(noise(0.01), 3),
-            round(1 + vertical_g + noise(0.01), 3),
-        ],
-        "gyro_dps": [
-            round(tilt_dps + noise(0.5), 2),
-            round(noise(0.5), 2),
-            round(noise(0.5), 2),
-        ],
-        "temperature_c": round(27 + noise(0.1), 1),
-    }
 
 
 def read_cpu_temperature_c() -> float | None:
@@ -162,12 +107,6 @@ def read_imu_si() -> tuple[float, ...]:
 
     Uses the raw counts (not read_imu's rounded values) to keep full precision.
     """
-    if DEMO:
-        r = demo_imu()
-        return (
-            *(v * STANDARD_GRAVITY for v in r["accel_g"]),
-            *(math.radians(v) for v in r["gyro_dps"]),
-        )
     ax, ay, az, _temp, gx, gy, gz = read_imu_raw()
     return (
         *(v / ACCEL_LSB_PER_G * STANDARD_GRAVITY for v in (ax, ay, az)),
@@ -232,12 +171,6 @@ def read_battery() -> dict:
         "charging": shunt_mv > CHARGING_SHUNT_MV,
     }
 
-
-def demo_battery() -> dict:
-    """Made-up battery that drains 1% a minute from 82%, then starts again."""
-    minutes = (time.monotonic() - STARTED_AT) / 60
-    percent = 82 - int(minutes) % 80
-    return {"percent": percent, "voltage": None, "charging": False}
 
 
 # --- Pages -------------------------------------------------------------------
@@ -319,8 +252,6 @@ def history(lift):
 @app.route("/api/battery")
 def battery():
     """Battery charge for the indicator in the top right."""
-    if DEMO:
-        return jsonify(demo_battery())
     try:
         return jsonify(read_battery())
     except (OSError, ImportError) as err:
@@ -335,11 +266,8 @@ def shutdown():
     """Power the Pi off safely, so the battery can then be switched off.
 
     Needs a sudoers rule letting this user run /usr/sbin/shutdown without a
-    password (see the README). In demo mode nothing is shut down.
+    password (see the README).
     """
-    if DEMO:
-        return jsonify(ok=True, demo=True)
-
     # Check permission first, so the phone gets a clear error instead of a
     # Pi that silently stays on. "sudo -n" fails instead of asking for a password.
     allowed = subprocess.run(
@@ -361,22 +289,16 @@ def shutdown():
 @app.route("/api/status")
 def status():
     """A JSON endpoint. The page's JavaScript calls this every few seconds."""
-    cpu_temperature = read_cpu_temperature_c()
-    if DEMO:
-        cpu_temperature = round(45 + random.gauss(0, 0.5), 1)
     return jsonify(
         hostname=socket.gethostname(),
         server_uptime_s=round(time.monotonic() - STARTED_AT, 1),
-        cpu_temperature_c=cpu_temperature,
-        demo=DEMO,
+        cpu_temperature_c=read_cpu_temperature_c(),
     )
 
 
 @app.route("/api/imu")
 def imu():
     """Latest accelerometer and gyro reading, as JSON."""
-    if DEMO:
-        return jsonify(demo_imu())
     try:
         return jsonify(read_imu())
     except (OSError, ImportError) as err:
@@ -384,8 +306,7 @@ def imu():
 
 
 # --- Tracking sets -------------------------------------------------------------
-# One Tracker for the whole app, created on first use (after --demo is read,
-# so demo sets are labelled "simulated" and never mistaken for real ones).
+# One Tracker for the whole app, created on first use.
 _tracker: Tracker | None = None
 
 
@@ -395,7 +316,7 @@ def get_tracker() -> Tracker:
         _tracker = Tracker(
             read_sample=read_imu_si,
             save_dir=SETS_DIR,
-            source="simulated" if DEMO else "mpu6050",
+            source="mpu6050",
         )
     return _tracker
 
@@ -438,7 +359,7 @@ def start_set():
 
 
 def describe_set(result) -> dict:
-    """A finished set as JSON, with its analysis (bar speed, RPE) when it was saved.
+    """A finished set as JSON.
 
     Details come from the saved file, so corrections made after the set show up.
     """
@@ -449,7 +370,6 @@ def describe_set(result) -> dict:
             weight_kg=details["weight_kg"], reps=details["reps"],
             reported_rpe=details["reported_rpe"],
         )
-        data["analysis"] = analyse_set(result.lift, data["reps"], seed=result.path.name)
     return data
 
 
@@ -475,13 +395,12 @@ def describe_saved(lift: str, name: str) -> dict:
         "weight_kg": details["weight_kg"],
         "reps": details["reps"],
         "reported_rpe": details["reported_rpe"],
-        "analysis": analyse_set(lift, details["reps"], seed=name),
     }
 
 
 @app.route("/api/sets/stop", methods=["POST"])
 def stop_set():
-    """Stop tracking, save the set, and return it with its analysis."""
+    """Stop tracking, save the set, and return it."""
     try:
         result = get_tracker().stop()
     except TrackerIdle:
@@ -569,18 +488,6 @@ def restore(lift, name):
 
 
 if __name__ == "__main__":
-    parser = argparse.ArgumentParser(description="RPECalc dashboard server")
-    parser.add_argument(
-        "--demo", action="store_true",
-        help="serve made-up sensor data instead of reading the MPU6050",
-    )
-    DEMO = parser.parse_args().demo
-    if DEMO:
-        # Pick up edits to templates/index.html on a browser refresh,
-        # without restarting the server.
-        app.config["TEMPLATES_AUTO_RELOAD"] = True
-        print("Demo mode: serving made-up sensor data")
-
     # host="0.0.0.0" listens on every network interface, so other devices
     # (your phone, your PC) can connect. The default, 127.0.0.1, would only
     # accept connections from the Pi itself.
