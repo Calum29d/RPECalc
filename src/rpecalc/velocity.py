@@ -53,6 +53,9 @@ STILL_ACCEL_STD = 0.15     # m/s^2: accel jitter allowed while "still"
 STILL_GYRO = 0.10          # rad/s: rotation allowed while "still" (gyro bias is ~0.03)
 RELAX_STEPS = (1.0, 2.0, 4.0)   # loosen the two thresholds above if too few stills are found
 MIN_RISE_M = 0.10          # an upward stretch shorter than this isn't a rep
+# More reps found than entered? An extra at least this fraction of a typical
+# rep's height is a real rep (the count was wrong), not an unrack or re-rack.
+REAL_REP_FRACTION = 0.7
 MERGE_GAP_S = 0.15         # upward stretches this close, with no real dip, are one rep
 TRIM_FRACTION = 0.01       # a rep starts/ends when speed passes 1% of its peak...
 MAX_EDGE_EXTENSION_S = 0.25
@@ -326,13 +329,20 @@ def analyse_velocity(recording: Recording, reps_entered: int | None = None) -> V
             ))
 
     if reps_entered is not None and len(candidates) > reps_entered:
-        biggest = sorted(candidates, key=lambda r: r.rise_m, reverse=True)[:reps_entered]
-        candidates = sorted(biggest, key=lambda r: r.start_s)
+        # Keep the biggest movements as the reps. Smaller extras are usually
+        # the unrack or re-rack and are dropped, but one as big as a typical rep
+        # means the lifter did more reps than they entered: keep it and say so,
+        # rather than silently hiding a rep that clearly happened.
+        by_rise = sorted(candidates, key=lambda r: r.rise_m, reverse=True)
+        kept = by_rise[:reps_entered]
+        typical = float(np.median([r.rise_m for r in kept]))
+        kept += [r for r in by_rise[reps_entered:] if r.rise_m >= REAL_REP_FRACTION * typical]
+        candidates = sorted(kept, key=lambda r: r.start_s)
     result.reps = candidates
 
     if not candidates:
         result.warnings.append("No reps found. Was the sensor moving with the bar?")
-    elif reps_entered is not None and len(candidates) < reps_entered:
+    elif reps_entered is not None and len(candidates) != reps_entered:
         result.warnings.append(f"Found {len(candidates)} reps, but you entered {reps_entered}.")
     if any(r.mean_m_s > IMPLAUSIBLE_SPEED_M_S or r.rise_m > IMPLAUSIBLE_RISE_M for r in candidates):
         result.warnings.append(

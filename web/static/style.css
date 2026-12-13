@@ -685,6 +685,8 @@ a, button { touch-action: manipulation; }
   font-size: 0.9375rem;
 }
 .analysis-note p { margin: 0 0 0.35rem; }
+/* "Change to 3 reps", right under the note that explains it. */
+.fix-reps { justify-self: start; margin-top: -0.75rem; }
 
 .chart { position: relative; }
 .chart svg { display: block; overflow: visible; }

@@ -152,6 +152,26 @@ def test_extra_movement_is_dropped_by_keeping_the_biggest_reps():
     assert all(rep.rise_m > 0.4 for rep in result.reps)
 
 
+def test_more_reps_done_than_entered_are_all_kept_and_flagged():
+    # Entered 2, did 3, and the first was a bit shorter (as by hand): it mustn't vanish.
+    z = np.concatenate([bar_height(1, depth=0.42, tail_s=0.0), bar_height(2, lead_s=0.0)])
+    result = analyse_velocity(to_recording(z, reps=2))
+
+    assert len(result.reps) == 3
+    assert any("Found 3 reps, but you entered 2" in w for w in result.warnings)
+
+
+def test_an_unrack_is_still_dropped_when_the_count_is_right():
+    # A 20 cm lift off the rack, then 3 full reps, with 3 entered: the unrack isn't a rep.
+    unrack = np.concatenate([np.zeros(150), min_jerk(0.8, 0.2), np.full(120, 0.2)])
+    z = np.concatenate([unrack, 0.2 + bar_height(3, lead_s=0.0)])
+    result = analyse_velocity(to_recording(z, reps=3))
+
+    assert len(result.reps) == 3
+    assert all(rep.rise_m > 0.4 for rep in result.reps)
+    assert result.warnings == []
+
+
 def test_no_still_start_falls_back_with_a_warning():
     # Recording starts mid-movement and the bar is never still beforehand.
     z = bar_height(3, lead_s=0.0)

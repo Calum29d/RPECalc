@@ -28,6 +28,7 @@ const el = {
   results: $("results"),
   ratingButtons: [...document.querySelectorAll(".rating-option")],
   ratingCompare: $("rating-compare"),
+  fixReps: $("fix-reps"),
 };
 
 // --- Weight and reps ------------------------------------------------------------
@@ -255,6 +256,20 @@ function showFinished(set, status = "Set saved") {
   el.start.textContent = "Record another set";
   showError(null);
   Charts.renderResults(set.analysis);
+  renderFixReps(set);
+}
+
+// More reps found than entered: offer to correct the count in one tap, so
+// the saved set is right. Only offered this way round: when fewer are found,
+// the sensor may have missed some, so the lifter checks it with Edit instead.
+function repsFound(set) {
+  return set.analysis && set.analysis.reps ? set.analysis.reps.length : 0;
+}
+function renderFixReps(set) {
+  const found = repsFound(set);
+  const offer = set.reps != null && found > set.reps && found <= LIMITS.reps.max;
+  el.fixReps.hidden = !offer;
+  if (offer) el.fixReps.textContent = `Change to ${found} reps`;
 }
 
 // Correcting a saved set: show the weight and reps again, filled in.
@@ -266,6 +281,7 @@ function startEditing() {
   showFieldErrors();
   el.details.hidden = false;
   el.results.hidden = true;
+  el.fixReps.hidden = true;
   el.edit.hidden = el.start.hidden = el.discard.hidden = true;
   el.editSave.hidden = el.editCancel.hidden = false;
   refreshButtons();
@@ -376,6 +392,12 @@ el.ratingButtons.forEach((button) => {
       if (!saved) renderRating(currentSet);   // show what's actually saved
     });
   });
+});
+
+el.fixReps.addEventListener("click", async () => {
+  el.fixReps.disabled = true;
+  await patchSet({ reps: repsFound(currentSet) });
+  el.fixReps.disabled = false;
 });
 
 el.edit.addEventListener("click", startEditing);
