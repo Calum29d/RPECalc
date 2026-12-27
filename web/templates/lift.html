@@ -33,15 +33,17 @@
   <section class="recorder" id="recorder" data-lift="{{ lift }}" data-lift-name="{{ lifts[lift] }}" data-state="idle">
 
     <!-- Recording and after: status, the timer, what's on the bar, and a
-         line about the set. After a set the load is the heading, with Edit. -->
+         line about the set. After a set the load is the heading, with Edit
+         and Discard under it: up here, clear of the phone browser's toolbar. -->
     <div class="recorder-display" id="rec-display">
       <p class="recorder-status"><span class="recording-dot" aria-hidden="true"></span><span id="rec-status"></span></p>
       <p class="recorder-time" id="rec-time" role="timer">0:00</p>
-      <div class="recorder-load-row">
-        <p class="recorder-load" id="rec-load"></p>
-        <button type="button" class="link-button" id="rec-edit" hidden>Edit</button>
-      </div>
+      <p class="recorder-load" id="rec-load"></p>
       <p class="recorder-summary" id="rec-summary"></p>
+      <div class="set-actions">
+        <button type="button" class="link-button" id="rec-edit" hidden>Edit</button>
+        <button type="button" class="link-button link-danger" id="rec-discard" hidden>Discard set</button>
+      </div>
     </div>
 
     <!-- What's being lifted. The centre of the page before a set, because
@@ -100,7 +102,6 @@
       <button type="button" class="button button-primary" id="rec-stop" hidden>Stop</button>
       <button type="button" class="button button-primary" id="edit-save" hidden>Save changes</button>
       <button type="button" class="button button-plain" id="edit-cancel" hidden>Cancel</button>
-      <button type="button" class="button button-plain button-quiet-danger" id="rec-discard" hidden>Discard set</button>
     </div>
   </section>
 {% endblock %}

@@ -80,6 +80,9 @@
   --radius-panel: 0.85rem;
   --radius-control: 0.6rem;
   --pad: 1.25rem;
+  /* Clear space under the last button. iPhone Safari keeps taps near the bottom
+     edge for bringing its toolbar back, so nothing pressable can sit there. */
+  --bottom-clear: calc(env(safe-area-inset-bottom) + 4.5rem);
 
   color-scheme: dark;
 }
@@ -106,7 +109,7 @@ body {
   padding:
     max(env(safe-area-inset-top), 0.75rem)
     max(env(safe-area-inset-right), var(--pad))
-    max(env(safe-area-inset-bottom), var(--pad))
+    var(--bottom-clear)
     max(env(safe-area-inset-left), var(--pad));
   -webkit-tap-highlight-color: transparent;
 }
@@ -334,7 +337,7 @@ a, button { touch-action: manipulation; }
   width: 100%;
   max-width: 30rem;
   margin: 0 auto;
-  padding: 1.75rem var(--pad) max(env(safe-area-inset-bottom), var(--pad));
+  padding: 1.75rem var(--pad) var(--bottom-clear);
   border: 0;
   border-top: 1px solid var(--line);
   border-radius: 1.4rem 1.4rem 0 0;
@@ -470,12 +473,6 @@ a, button { touch-action: manipulation; }
 }
 [data-state="tracking"] .recorder-time { color: var(--accent); }
 
-.recorder-load-row {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 1rem;
-}
 .recorder-load {
   margin: 0;
   font-size: var(--t-xl);
@@ -520,11 +517,12 @@ a, button { touch-action: manipulation; }
 }
 
 /* After a set the results take over: the timer steps aside (its time is in
-   the summary line), and the load becomes the heading, with Edit beside it. */
+   the summary line), and the load becomes the heading, with Edit and Discard
+   under it. */
 [data-state="saved"] .recorder-time { display: none; }
 [data-state="saved"] .recorder-display {
   flex: 0;
-  padding: 1.25rem 0 1.25rem;
+  padding: 1.25rem 0 0.5rem;
   border-bottom: 1px solid var(--hair);
 }
 [data-state="saved"] .recorder-status { color: var(--muted); font-size: var(--t-s); font-weight: 400; }
@@ -545,7 +543,7 @@ a, button { touch-action: manipulation; }
 [data-editing="true"] .recorder-hint,
 [data-editing="true"] .recorder-summary { display: none; }
 
-/* A text button that sits inside a line of text (Edit, Undo). */
+/* A text button that sits inside a line of text (Edit, Discard, Undo). */
 .link-button {
   display: inline-flex;
   align-items: center;
@@ -568,9 +566,19 @@ a, button { touch-action: manipulation; }
   gap: 0.5rem;
 }
 
-/* Discard: quiet, because it's rare, but red so it's never tapped by mistake
-   for Record another set. */
-.button-quiet-danger { color: var(--danger); }
+/* Edit and Discard set, at opposite ends so one isn't tapped for the other. */
+.set-actions {
+  display: flex;
+  justify-content: space-between;
+  margin-top: 0.25rem;
+}
+.set-actions .link-button { margin-block: 0; }
+/* Shown only for a saved set, and not while it's being edited. */
+.recorder:not([data-state="saved"]) .set-actions,
+[data-editing="true"] .set-actions { display: none; }
+
+/* Discard is red, so it's never mistaken for an ordinary action. */
+.link-danger { color: var(--danger); }
 
 .undo-bar {
   display: flex;
