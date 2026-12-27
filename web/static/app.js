@@ -1,5 +1,29 @@
-// Behaviour shared by every page: the battery indicator, and the shut-down
-// sheet on the dashboard.
+// Behaviour shared by every page: giving the Pi the time, the battery
+// indicator, and the shut-down sheet on the dashboard.
+
+// --- Time ----------------------------------------------------------------------
+
+// Without internet the Pi doesn't know the time, so sets are dated by the phone.
+function phoneTime() {
+  // getTimezoneOffset() counts backwards: it's -60 when you're an hour ahead.
+  return { epoch_ms: Date.now(), utc_offset_min: -new Date().getTimezoneOffset() };
+}
+
+async function sendTime() {
+  try {
+    const response = await fetch("/api/time", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(phoneTime()),
+    });
+    const { changed } = await response.json();
+    // This page was built with the wrong date, so "today" may be wrong on it.
+    if (changed) location.reload();
+  } catch {
+    // Starting a set sends the time again, so nothing is lost.
+  }
+}
+sendTime();
 
 // --- Battery -----------------------------------------------------------------
 

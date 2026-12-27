@@ -14,7 +14,7 @@ from __future__ import annotations
 import threading
 import time
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import datetime, timezone
 from pathlib import Path
 from typing import Callable
 
@@ -79,12 +79,14 @@ class Tracker:
         source: str,
         rate_hz: float = DEFAULT_RATE_HZ,
         max_duration_s: float = DEFAULT_MAX_DURATION_S,
+        now: Callable[[], datetime] = lambda: datetime.now().astimezone(),
     ) -> None:
         self.read_sample = read_sample
         self.save_dir = Path(save_dir)
         self.source = source
         self.rate_hz = rate_hz
         self.max_duration_s = max_duration_s
+        self.now = now   # local time with its time zone; see clock.py
 
         self._lock = threading.Lock()
         self._thread: threading.Thread | None = None
@@ -119,7 +121,7 @@ class Tracker:
             self._stopped_by = "user"
             self._error = None
             self._stop_event.clear()
-            self._started_wall = datetime.now()   # for the file name
+            self._started_wall = self.now()       # for the file name
             self._started_at = time.perf_counter()  # for timestamps: precise, never jumps
             self._thread = threading.Thread(target=self._run, name="tracker", daemon=True)
             self._thread.start()
@@ -211,6 +213,7 @@ class Tracker:
             samples, source=self.source, nominal_rate_hz=self.rate_hz,
             lift=self._lift, weight_kg=self._weight_kg, reps=self._reps,
         )
+        recording.created_utc = self.now().astimezone(timezone.utc).isoformat(timespec="seconds")
         folder = self.save_dir / self._lift
         folder.mkdir(parents=True, exist_ok=True)
         # Named after the local time the set started, so it's easy to match to

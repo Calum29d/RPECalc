@@ -17,6 +17,8 @@ JSON API (called by static/app.js and, later, the recording pages):
     /api/sets/<lift>/<file>           PATCH: correct weight/reps, add your RPE
     /api/sets/<lift>/<file>/discard   POST: hide a set (restorable)
     /api/sets/<lift>/<file>/restore   POST: undo a discard
+    /api/time          POST {"epoch_ms", "utc_offset_min"}: the phone's time, since
+                       the Pi doesn't know it without internet (see rpecalc/clock.py)
     /api/status, /api/imu   Pi and sensor readings
 
 Run on the Pi (from the project folder, with the venv active):
@@ -42,6 +44,7 @@ PROJECT_DIR = Path(__file__).resolve().parents[1]
 # Let this script import the rpecalc package from src/ without installing it.
 sys.path.insert(0, str(PROJECT_DIR / "src"))
 
+from rpecalc.clock import Clock  # noqa: E402
 from rpecalc.recording import MAX_REPS, MAX_WEIGHT_KG, load_recording, read_set_details  # noqa: E402
 from rpecalc.sets import (  # noqa: E402
     SET_NAME, SetNotFound, discard_set, latest_set, list_sets, restore_set, set_path, update_set,
@@ -55,6 +58,7 @@ SETS_DIR = PROJECT_DIR / "data" / "sets"
 app = Flask(__name__)
 
 STARTED_AT = time.monotonic()
+clock = Clock()   # use this, not datetime.now(), for anything the lifter sees
 
 
 def read_cpu_temperature_c() -> float | None:
@@ -189,7 +193,7 @@ def add_lifts():
 
 def day_label(day: date) -> str:
     """"today", "yesterday", "Tue", or "3 Dec" for anything older than a week."""
-    days_ago = (date.today() - day).days
+    days_ago = (clock.now().date() - day).days
     if days_ago == 0:
         return "today"
     if days_ago == 1:
@@ -254,7 +258,7 @@ def history_default():
 
 def day_heading(day: date) -> str:
     """"Today", "Yesterday", or "Sat 12 Dec": a heading for a day's sets."""
-    days_ago = (date.today() - day).days
+    days_ago = (clock.now().date() - day).days
     if days_ago == 0:
         return "Today"
     if days_ago == 1:
@@ -388,6 +392,17 @@ def imu():
         return jsonify(error=f"Can't read the MPU6050: {err}"), 503
 
 
+@app.route("/api/time", methods=["POST"])
+def set_time():
+    """Take the phone's time. "changed" says whether dates on the page may now be wrong."""
+    body = request.get_json(silent=True) or {}
+    try:
+        changed = clock.set_from_phone(body.get("epoch_ms"), body.get("utc_offset_min"))
+    except ValueError as err:
+        return jsonify(error=f"Couldn't use that time: {err}."), 400
+    return jsonify(changed=changed)
+
+
 # --- Tracking sets -------------------------------------------------------------
 # One Tracker for the whole app, created on first use.
 _tracker: Tracker | None = None
@@ -400,6 +415,7 @@ def get_tracker() -> Tracker:
             read_sample=read_imu_si,
             save_dir=SETS_DIR,
             source="mpu6050",
+            now=clock.now,
         )
     return _tracker
 
@@ -409,6 +425,7 @@ def start_set():
     """Start tracking a set.
 
     Body: {"lift": "squat" | "bench" | "deadlift", "weight_kg": 100, "reps": 5}
+    and optionally the phone's time, as for /api/time, to date the set by.
     """
     body = request.get_json(silent=True) or {}
     lift = body.get("lift")
@@ -433,6 +450,13 @@ def start_set():
         read_imu_si()
     except (OSError, ImportError) as err:
         return jsonify(error=f"Can't reach the sensor: {err}"), 503
+
+    # Sent again here in case the Pi has restarted since the page was opened.
+    # A bad time is no reason to refuse a set.
+    try:
+        clock.set_from_phone(body.get("epoch_ms"), body.get("utc_offset_min"))
+    except ValueError:
+        pass
 
     try:
         get_tracker().start(lift, weight_kg=weight_kg, reps=reps)
@@ -554,7 +578,7 @@ def unrated_set(lift):
     if lift not in LIFTS:
         abort(404)
     path = latest_set(SETS_DIR, lift)
-    if path is None or set_day(path) != date.today():
+    if path is None or set_day(path) != clock.now().date():
         return jsonify(set=None)
     if read_set_details(path)["reported_rpe"] is not None:
         return jsonify(set=None)

@@ -353,7 +353,7 @@ el.start.addEventListener("click", async () => {
   try {
     const { ok, status, data } = await api("/api/sets/start", {
       method: "POST",
-      body: JSON.stringify({ lift: LIFT, weight_kg: weight, reps }),
+      body: JSON.stringify({ lift: LIFT, weight_kg: weight, reps, ...phoneTime() }),
     });
     if (ok || status === 409) {
       showTracking(data);   // 409: a set was already running; show that one
