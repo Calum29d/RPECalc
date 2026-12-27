@@ -50,7 +50,9 @@ CUTOFF_HZ = 10.0           # low-pass filter: real lifts have no content above t
 STILL_WINDOW_S = 0.2       # how long the sensor must be quiet to count as still
 MIN_STILL_S = 0.2
 STILL_ACCEL_STD = 0.15     # m/s^2: accel jitter allowed while "still"
-STILL_GYRO = 0.10          # rad/s: rotation allowed while "still" (gyro bias is ~0.03)
+STILL_GYRO = 0.10          # rad/s: rotation allowed while "still", after removing gyro bias
+STEADY_GYRO_STD = 0.02     # rad/s: gyro jitter allowed when working out its bias
+MAX_GYRO_BIAS = 0.35       # rad/s: the datasheet's limit; a bigger reading is real rotation
 RELAX_STEPS = (1.0, 2.0, 4.0)   # loosen the two thresholds above if too few stills are found
 MIN_RISE_M = 0.10          # an upward stretch shorter than this isn't a rep
 # More reps found than entered? An extra at least this fraction of a typical
@@ -122,18 +124,39 @@ def _runs(mask: np.ndarray) -> list[tuple[int, int]]:
     return list(zip(edges[::2], edges[1::2]))
 
 
+def _gyro_bias(accel_std: np.ndarray, gyr_mean: np.ndarray, gyr_std: np.ndarray) -> np.ndarray:
+    """What the gyro reads when it isn't turning, estimated before the still moments are known.
+
+    A resting gyro doesn't read zero, and the offset drifts from day to day. But
+    at rest its readings are *steady*, whatever the offset, so take the typical
+    reading over the steady moments. Zero if there are none.
+    """
+    steady = (
+        (accel_std < STILL_ACCEL_STD)
+        & (gyr_std < STEADY_GYRO_STD)
+        & (np.linalg.norm(gyr_mean, axis=1) < MAX_GYRO_BIAS)
+    )
+    return np.median(gyr_mean[steady], axis=0) if steady.any() else np.zeros(3)
+
+
+def _rolling_mean_std(x: np.ndarray, window: int) -> tuple[np.ndarray, np.ndarray]:
+    """Moving average of each axis, and the jitter around it with the axes combined."""
+    mean = uniform_filter1d(x, window, axis=0, mode="nearest")
+    mean_sq = uniform_filter1d(x**2, window, axis=0, mode="nearest")
+    return mean, np.sqrt(np.clip(mean_sq - mean**2, 0, None).sum(axis=1))
+
+
 def _find_still(acc: np.ndarray, gyr: np.ndarray, fs: float) -> list[tuple[int, int]]:
     """Index ranges where the sensor is still, loosening the thresholds if too few are found."""
     window = max(3, int(STILL_WINDOW_S * fs))
-    mean_sq = uniform_filter1d(acc**2, window, axis=0, mode="nearest")
-    mean = uniform_filter1d(acc, window, axis=0, mode="nearest")
-    accel_std = np.sqrt(np.clip(mean_sq - mean**2, 0, None).sum(axis=1))
-    gyro_mean = np.linalg.norm(uniform_filter1d(gyr, window, axis=0, mode="nearest"), axis=1)
+    _, accel_std = _rolling_mean_std(acc, window)
+    gyr_mean, gyr_std = _rolling_mean_std(gyr, window)
+    rotation = np.linalg.norm(gyr_mean - _gyro_bias(accel_std, gyr_mean, gyr_std), axis=1)
     min_len = int(MIN_STILL_S * fs)
 
     found: list[tuple[int, int]] = []
     for factor in RELAX_STEPS:
-        mask = (accel_std < STILL_ACCEL_STD * factor) & (gyro_mean < STILL_GYRO * factor)
+        mask = (accel_std < STILL_ACCEL_STD * factor) & (rotation < STILL_GYRO * factor)
         found = [(a, b) for a, b in _runs(mask) if b - a >= min_len]
         if len(found) >= 2:
             break

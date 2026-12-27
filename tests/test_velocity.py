@@ -186,6 +186,38 @@ def test_fully_still_set_finds_no_reps():
     assert any("No reps found" in w for w in result.warnings)
 
 
+@pytest.mark.parametrize("gyro_bias", [(-0.090, 0.041, 0.004), (-0.2, 0.1, 0.05)])
+def test_a_large_gyro_offset_does_not_hide_still_moments(gyro_bias):
+    # The first offset is what the real sensor read at rest on 2026-12-27: right at the
+    # limit for "still". The second is worse, but within what the datasheet allows.
+    usual = analyse_velocity(to_recording(bar_height(5), reps=5))
+    drifted = analyse_velocity(to_recording(bar_height(5), reps=5, gyro_bias=gyro_bias))
+
+    assert drifted.still_periods == usual.still_periods
+    assert [rep.mean_m_s for rep in drifted.reps] == pytest.approx(
+        [rep.mean_m_s for rep in usual.reps], abs=0.01)
+    assert drifted.warnings == []
+
+
+def test_a_resting_sensor_with_a_large_gyro_offset_is_one_still_period():
+    result = analyse_velocity(to_recording(np.zeros(2000), gyro_bias=(-0.090, 0.041, 0.004), reps=3))
+
+    assert len(result.still_periods) == 1
+    assert result.reps == []
+
+
+def test_turning_steadily_is_not_still():
+    # A slow, even turn between two rests: steady readings, but not still.
+    rec = to_recording(np.zeros(1000), reps=1)
+    rec.data[400:600, 4] += 0.3
+
+    result = analyse_velocity(rec)
+
+    (_, first_end), (second_start, _) = result.still_periods
+    assert first_end == pytest.approx(4, abs=0.2)
+    assert second_start == pytest.approx(6, abs=0.2)
+
+
 def test_a_too_short_set_is_reported_not_crashed():
     z = np.zeros(50)
     result = analyse_velocity(to_recording(z, reps=1))
